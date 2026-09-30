@@ -46,6 +46,8 @@ final class Kilic: ObservableObject {
 
     func degistir() { acik ? kapat() : ac() }
 
+    func sesYenile() { ses.yenile() }
+
     func ac() {
         guard !acik else { return }
         acik = true

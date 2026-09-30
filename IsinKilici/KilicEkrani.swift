@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct KilicEkrani: View {
-    @StateObject private var kilic = Kilic()
+    @ObservedObject var kilic: Kilic
     @AppStorage("renk") private var renk: KilicRengi = .mavi
     @Environment(\.scenePhase) private var sahne
 
@@ -34,7 +34,7 @@ struct KilicEkrani: View {
                     DuelloCubugu(kilic: kilic, duello: kilic.duello)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, 12)
+                .padding(.top, 60)
             }
         }
         .persistentSystemOverlays(.hidden)
@@ -42,6 +42,8 @@ struct KilicEkrani: View {
         .onChange(of: sahne) { _, yeni in
             if yeni == .background { kilic.kapat(); kilic.duello.durdur() }
         }
+        .onAppear { kilic.sesYenile() }
+        .onDisappear { kilic.kapat(); kilic.duello.durdur() }
         .onAppear { kilic.duello.renkSirasi = KilicRengi.allCases.firstIndex(of: renk) ?? 0 }
         .onChange(of: renk) { _, yeni in kilic.duello.renkSirasi = KilicRengi.allCases.firstIndex(of: yeni) ?? 0 }
     }

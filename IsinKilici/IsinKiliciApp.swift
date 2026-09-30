@@ -4,9 +4,47 @@ import SwiftUI
 struct IsinKiliciApp: App {
     var body: some Scene {
         WindowGroup {
-            KilicEkrani()
+            AnaEkran()
                 .preferredColorScheme(.dark)
                 .statusBarHidden()
+        }
+    }
+}
+
+enum Mod: String, CaseIterable, Identifiable {
+    case kilic, asa
+    var id: Self { self }
+    var ad: String { self == .kilic ? "Kılıç" : "Asa" }
+}
+
+/// Üstte mod seçici; kılıç ve asa nesneleri mod değişince de yaşar (ses motorları bir kez kurulur).
+struct AnaEkran: View {
+    @StateObject private var kilic = Kilic()
+    @StateObject private var asa = Asa()
+    @AppStorage("mod") private var mod: Mod = .kilic
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            switch mod {
+            case .kilic: KilicEkrani(kilic: kilic)
+            case .asa: AsaEkrani(asa: asa)
+            }
+            HStack(spacing: 0) {
+                ForEach(Mod.allCases) { m in
+                    Button { mod = m } label: {
+                        Text(m.ad)
+                            .font(.subheadline.bold())
+                            .frame(width: 70)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Color.white.opacity(mod == m ? 0.22 : 0)))
+                            .foregroundStyle(.white.opacity(mod == m ? 1 : 0.55))
+                    }
+                }
+            }
+            .padding(3)
+            .background(Capsule().stroke(Color.white.opacity(0.3)))
+            .padding(.top, 8)
+            .opacity(kilic.acik ? 0.3 : 1)
         }
     }
 }

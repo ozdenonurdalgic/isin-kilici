@@ -18,6 +18,8 @@ targets:
         NSBonjourServices: [_isinkilici._udp]
         NSLocalNetworkUsageDescription: Düello için aynı Wi-Fi'deki öbür telefonu bulur.
         NSCameraUsageDescription: Nişan modunda rakibin kılıcını kamera görüntüsüne çizer.
+        NSMicrophoneUsageDescription: Asa modunda söylediğin büyünün adını duyar.
+        NSSpeechRecognitionUsageDescription: Asa modunda büyü adlarını tanır (cihaz üstünde).
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ozden.isinkilici

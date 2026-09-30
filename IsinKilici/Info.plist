@@ -26,5 +26,9 @@
 	<string>Nişan modunda rakibin kılıcını kamera görüntüsüne çizer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Düello için aynı Wi-Fi'deki öbür telefonu bulur.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Asa modunda söylediğin büyünün adını duyar.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Asa modunda büyü adlarını tanır (cihaz üstünde).</string>
 </dict>
 </plist>

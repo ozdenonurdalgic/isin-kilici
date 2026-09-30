@@ -94,6 +94,12 @@ final class Titresim {
         ], relativeTime: 0)], [])
     }
 
+    /// Asa, Protego: yumuşak açılan, sönen kalkan titreşimi.
+    func kalkan(_ ac: Bool) {
+        guard ac else { return }
+        rampa(bas: 0.9, son: 0.1, sure: 0.8)
+    }
+
     private func rampa(bas: Float, son: Float, sure: TimeInterval) {
         let olay = CHHapticEvent(eventType: .hapticContinuous, parameters: [
             CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),

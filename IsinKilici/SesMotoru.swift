@@ -42,6 +42,14 @@ final class SesMotoru {
         try? motor.start()
     }
 
+    /// Asa modu oturumu kayıt için değiştirmiş olabilir; kılıca dönünce çalma oturumu ve motor yeniden kurulur.
+    func yenile() {
+        let oturum = AVAudioSession.sharedInstance()
+        try? oturum.setCategory(.playback, mode: .default)
+        try? oturum.setActive(true)
+        if !motor.isRunning { try? motor.start() }
+    }
+
     func ac(_ deger: Bool) { acik = deger }
     func hizAyarla(_ deger: Float) { hizHedef = deger }
     func carp() { carpismaSayaci &+= 1 }
