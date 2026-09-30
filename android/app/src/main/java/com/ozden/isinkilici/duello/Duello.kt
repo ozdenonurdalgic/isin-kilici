@@ -30,8 +30,10 @@ sealed interface Evre {
     data class Sayim(val kalan: Int) : Evre
     data object Oyun : Evre
     data class Bitti(val kazandim: Boolean) : Evre
-    /** iPhone kamerasında bu kılıç gösteriliyor; kilitli = iPhone kalibre etti, POZ akıyor. */
-    data class Nisan(val kilitli: Boolean) : Evre
+    /** Bu telefon kamerayla rakibin kılıcını izliyor. */
+    data object NisanIzliyor : Evre
+    /** Rakip bu kılıcı kamerasında izliyor; kilitli = rakip kalibre etti, POZ akıyor. */
+    data class NisanKilic(val kilitli: Boolean) : Evre
 }
 
 /**
@@ -55,6 +57,12 @@ class Duello(baglam: Context) {
     var kilicAc: (() -> Unit)? = null
     /** Seçili renk sırası (KilicRengi.ordinal); POZ ile iPhone'a gider, nişanda bıçak bu renkte çizilir. */
     var renkSirasi = 0
+    /** Rakibin renk sırası (POZ'dan). */
+    var rakipRenk by mutableIntStateOf(0); private set
+    /** Her POZ'da rakibin arena çerçevesindeki bıçak yönü [x, y, z] (kamera görünümü çizer). */
+    var pozGeldi: ((DoubleArray) -> Unit)? = null
+    /** Geri sayım sıfırı: kamera görünümü rakibin elini o an sabitler. */
+    var kalibreOldu: (() -> Unit)? = null
 
     private val ag = AgIstemci(baglam)
     private val ana = Handler(Looper.getMainLooper())
@@ -109,6 +117,32 @@ class Duello(baglam: Context) {
         if (bagli) gonderGuvenli(HAZIR)
     }
 
+    /** Nişan: bu telefonun kamerasında rakibin kılıcı. Rakip kılıcını açar, Kilitle'de kalibre olur. */
+    fun nisanBaslat() {
+        if (!bagli || !bosta) return
+        ana.removeCallbacks(sayimGorevi)
+        evre = Evre.NisanIzliyor
+        gonderGuvenli(NISAN, byteArrayOf(1))
+    }
+
+    fun nisanBitir() {
+        if (evre != Evre.NisanIzliyor) return
+        gonderGuvenli(NISAN, byteArrayOf(0))
+        oyunuBirak()
+    }
+
+    /** Rakibi kilitlediğimiz an rakip yatay açısını sıfırlar. */
+    fun kilitle() {
+        if (evre == Evre.NisanIzliyor) gonderGuvenli(KALIBRE)
+    }
+
+    /** Sonuç ekranından çık. */
+    fun sonucuKapat() {
+        if (evre is Evre.Bitti) evre = Evre.Bekliyor
+    }
+
+    private val bosta get() = evre == Evre.Bekliyor || evre is Evre.Bitti
+
     /** Düello dışında yerel ivme çarpışması öbür telefona aynalanır. */
     fun carpismaBildir() {
         if (bagli && !oyunda) gonder(CARPISMA)
@@ -118,7 +152,7 @@ class Duello(baglam: Context) {
     fun hareket(x: Double, y: Double, z: Double, hiz: Float) {
         sonYerel[0] = x; sonYerel[1] = y; sonYerel[2] = z
         val aci = kalibreAci ?: return
-        if (!oyunda && (evre as? Evre.Nisan)?.kilitli != true) return
+        if (!oyunda && (evre as? Evre.NisanKilic)?.kilitli != true) return
         val c = cos(aci); val s = sin(aci)
         val ax = c * x - s * y; val ay = s * x + c * y
         val simdi = SystemClock.uptimeMillis()
@@ -150,6 +184,7 @@ class Duello(baglam: Context) {
             if (e.kalan > 1) { evre = Evre.Sayim(e.kalan - 1); ana.postDelayed(this, 1000); return }
             kalibreEt()
             evre = Evre.Oyun
+            kalibreOldu?.invoke()
         }
     }
 
@@ -183,9 +218,9 @@ class Duello(baglam: Context) {
     }
 
     /** Önemli olaylar UDP kaybına karşı aynı sırayla üç kez gider; alan taraf tekrarı atar. */
-    private fun gonderGuvenli(tur: Byte) {
+    private fun gonderGuvenli(tur: Byte, veri: ByteArray = ByteArray(0)) {
         sira = (sira + 1) and 0xFF
-        val paket = byteArrayOf(tur, sira.toByte())
+        val paket = byteArrayOf(tur, sira.toByte()) + veri
         repeat(3) { i -> ana.postDelayed({ ag.gonder(paket) }, 30L * i) }
     }
 
@@ -198,7 +233,12 @@ class Duello(baglam: Context) {
             PING -> gonder(PONG, veri)
             PONG -> if (veri.size == 4) gecikme = (ms() - sayi(veri)) / 2
             CARPISMA -> if (yeni(b[1])) carpismaGeldi?.invoke()
-            SAYIM -> if (yeni(b[1])) sayimBaslat()
+            POZ -> if (veri.size >= 7) {
+                val v = doubleArrayOf(int16(veri, 0) / 32767.0, int16(veri, 2) / 32767.0, int16(veri, 4) / 32767.0)
+                if (veri.size >= 8) rakipRenk = veri[7].toInt()
+                pozGeldi?.invoke(v)
+            }
+            SAYIM -> if (yeni(b[1]) && bosta) sayimBaslat()
             ISABET -> if (yeni(b[1]) && veri.size == 3) {
                 val bana = veri[0].toInt() == 1
                 rakipCan = veri[1].toInt()
@@ -207,18 +247,18 @@ class Duello(baglam: Context) {
             }
             BITTI -> if (yeni(b[1]) && veri.isNotEmpty()) evre = Evre.Bitti(kazandim = veri[0].toInt() == 1)
             NISAN -> if (yeni(b[1]) && veri.isNotEmpty()) {
-                if (veri[0].toInt() == 1) {
+                if (veri[0].toInt() == 1 && bosta) {
                     ana.removeCallbacks(sayimGorevi)
                     kilicAc?.invoke()
                     kalibreAci = null
-                    evre = Evre.Nisan(kilitli = false)
-                } else if (evre is Evre.Nisan) {
+                    evre = Evre.NisanKilic(kilitli = false)
+                } else if (veri[0].toInt() == 0 && evre is Evre.NisanKilic) {
                     oyunuBirak()
                 }
             }
-            KALIBRE -> if (yeni(b[1]) && evre is Evre.Nisan) {
+            KALIBRE -> if (yeni(b[1]) && evre is Evre.NisanKilic) {
                 kalibreEt()
-                evre = Evre.Nisan(kilitli = true)
+                evre = Evre.NisanKilic(kilitli = true)
             }
         }
     }
@@ -229,6 +269,8 @@ class Duello(baglam: Context) {
         if (gorulenSiralar.size > 16) gorulenSiralar.removeFirst()
         return true
     }
+
+    private fun int16(b: ByteArray, i: Int) = ((b[i].toInt() and 0xFF) or (b[i + 1].toInt() shl 8)).toShort().toInt()
 
     private fun kisa(v: Double): ByteArray {
         val k = (v.coerceIn(-1.0, 1.0) * 32767).roundToInt()

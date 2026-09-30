@@ -37,14 +37,15 @@ class AnaEtkinlik : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun onStart() {
+        super.onStart()
         kilic.baslat()
     }
 
-    // Uygulamadan çıkınca kılıç kapanır ve ses motoru durur.
-    override fun onPause() {
-        super.onPause()
+    // Uygulamadan çıkınca kılıç kapanır ve ses motoru durur. onPause değil: izin penceresi de onPause
+    // tetikler, düello orada kopmasın.
+    override fun onStop() {
+        super.onStop()
         kilic.durdur()
     }
 }

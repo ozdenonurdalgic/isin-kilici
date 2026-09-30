@@ -8,7 +8,11 @@ enum PaketTuru: UInt8 {
 }
 
 enum Evre: Equatable {
-    case bekliyor, sayim(Int), oyun, bitti(kazandim: Bool), nisan
+    case bekliyor, sayim(Int), oyun, bitti(kazandim: Bool)
+    /// Bu telefon kamerayla rakibin kılıcını izliyor.
+    case nisanIzliyor
+    /// Rakip bu kılıcı kamerasında izliyor; kilitli = rakip kalibre etti, POZ akıyor.
+    case nisanKilic(kilitli: Bool)
 }
 
 /// Karşı telefonla bağlantı, geri sayım + kalibrasyon ve hakemlik (PROTOKOL.md). iPhone hakemdir.
@@ -28,8 +32,12 @@ final class Duello: ObservableObject {
     var carpismaGeldi: (() -> Void)?
     var isabetGeldi: ((_ bana: Bool) -> Void)?
     var kilicAc: (() -> Void)?
-    /// Nişan modunda her POZ'da rakibin arena çerçevesindeki bıçak yönü.
+    /// Her POZ'da rakibin arena çerçevesindeki bıçak yönü (kamera görünümü çizer).
     var pozGeldi: ((V3) -> Void)?
+    /// Geri sayım sıfırı: kamera görünümü rakibin elini o an sabitler.
+    var kalibreOldu: (() -> Void)?
+    /// Seçili renk sırası (KilicRengi.allCases); POZ ile rakibe gider.
+    var renkSirasi = 0
 
     private let ag = AgSunucu()
     private var zamanlayici: Timer?
@@ -45,6 +53,7 @@ final class Duello: ObservableObject {
     private var rakipZaman: TimeInterval = 0
     private var hakem = Hakem()
     private var sonTeshis: TimeInterval = 0
+    private var sonPoz: TimeInterval = 0
 
     init() {
         ag.alindi = { [weak self] in self?.al($0) }
@@ -87,21 +96,33 @@ final class Duello: ObservableObject {
 
     /// Nişan: iPhone kamerasında rakibin kılıcı. Android kılıcını açar, Kilitle'de kalibre olur.
     func nisanBaslat() {
-        guard bagli, !oyunda else { return }
+        guard bagli, bosta else { return }
         sayimZamanlayici?.invalidate()
-        evre = .nisan
+        evre = .nisanIzliyor
         gonderGuvenli(.nisan, [1])
     }
 
     func nisanBitir() {
-        guard evre == .nisan else { return }
+        guard evre == .nisanIzliyor else { return }
         gonderGuvenli(.nisan, [0])
         evre = .bekliyor
     }
 
     /// iPhone rakibi kilitlediği an Android yatay açısını −Y'ye sıfırlar.
     func kilitle() {
-        if evre == .nisan { gonderGuvenli(.kalibre) }
+        if evre == .nisanIzliyor { gonderGuvenli(.kalibre) }
+    }
+
+    /// Sonuç ekranından çık.
+    func sonucuKapat() {
+        if case .bitti = evre { evre = .bekliyor }
+    }
+
+    private var bosta: Bool {
+        switch evre {
+        case .bekliyor, .bitti: return true
+        default: return false
+        }
     }
 
     /// Düello dışında yerel ivme çarpışması öbür telefona aynalanır.
@@ -112,9 +133,16 @@ final class Duello: ObservableObject {
     /// Kılıçtan her hareket örneği: `yerelYon` telefonun üst kenarının (bıçağın) kendi dünyasındaki yönü.
     func hareket(yerelYon: V3, hiz: Double) {
         sonYerel = yerelYon
-        guard oyunda, let aci = kalibreAci else { return }
+        guard let aci = kalibreAci else { return }
         let benim = Arena.dondur(yerelYon, aci)
         let t = simdi()
+        // Rakibin kamerası bu kılıcı çizebilsin diye ≈60 Hz.
+        if oyunda || evre == .nisanKilic(kilitli: true), t - sonPoz >= 0.015 {
+            sonPoz = t
+            gonder(.poz, kisa(benim.x) + kisa(benim.y) + kisa(benim.z)
+                   + [UInt8(min(max(hiz, 0), 1) * 255), UInt8(renkSirasi)])
+        }
+        guard oyunda else { return }
         guard let rakip = rakipYon, t - rakipZaman < 0.25 else { return }
         let olay = hakem.adim(iphone: benim, iphoneHiz: hiz, android: rakip, androidHiz: rakipHiz, zaman: t)
         if t - sonTeshis > 0.1 {
@@ -158,6 +186,7 @@ final class Duello: ObservableObject {
             // iPhone rakibe +Y yönünde bakar.
             self.kalibreAci = Arena.kalibreAci(yerel: self.sonYerel, hedef: .pi / 2)
             self.evre = .oyun
+            self.kalibreOldu?()
         }
     }
 
@@ -211,14 +240,27 @@ final class Duello: ObservableObject {
             rakipYon = simd_length(v) > 0.5 ? simd_normalize(v) : nil
             rakipHiz = Double(veri[6]) / 255
             rakipZaman = simdi()
-            if evre == .nisan, let y = rakipYon { pozGeldi?(y) }
+            if let y = rakipYon { pozGeldi?(y) }
         case .hazir:
-            guard yeni(b[1]), evre != .oyun, evre != .nisan else { return }
-            if case .sayim = evre { return }
-            sayimBaslat()
+            if yeni(b[1]), bosta { sayimBaslat() }
         case .carpisma:
             if yeni(b[1]), !oyunda { carpismaGeldi?() }
-        case .sayim, .isabet, .bitti, .nisan, .kalibre:
+        case .nisan:
+            guard yeni(b[1]), let v = veri.first else { return }
+            if v == 1, bosta {
+                sayimZamanlayici?.invalidate()
+                kalibreAci = nil
+                kilicAc?()
+                evre = .nisanKilic(kilitli: false)
+            } else if v == 0, case .nisanKilic = evre {
+                oyunuBirak()
+            }
+        case .kalibre:
+            guard yeni(b[1]), case .nisanKilic = evre else { return }
+            // Rakip bizi kilitlediği an kılıç ona doğrultulmuş: iPhone rakibe +Y yönünde bakar.
+            kalibreAci = Arena.kalibreAci(yerel: sonYerel, hedef: .pi / 2)
+            evre = .nisanKilic(kilitli: true)
+        case .sayim, .isabet, .bitti:
             break  // yalnız hakemden Android'e gider
         }
     }
@@ -228,6 +270,11 @@ final class Duello: ObservableObject {
         gorulenSiralar.append(s)
         if gorulenSiralar.count > 16 { gorulenSiralar.removeFirst() }
         return true
+    }
+
+    private func kisa(_ v: Double) -> [UInt8] {
+        let k = UInt16(bitPattern: Int16((min(max(v, -1), 1) * 32767).rounded()))
+        return [UInt8(k & 0xFF), UInt8(k >> 8)]
     }
 
     private func int16(_ b: [UInt8], _ i: Int) -> Int16 { Int16(bitPattern: UInt16(b[i]) | UInt16(b[i + 1]) << 8) }

@@ -29,6 +29,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.ozden.isinkilici.ar.ArEkrani
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,6 +69,7 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
         kirmizi.snapTo(1f)
         kirmizi.animateTo(0f, tween(600))
     }
+    var kamera by rememberSaveable { mutableStateOf(true) }
     var zaman by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { while (true) withFrameNanos { zaman = it / 1e9f } }
 
@@ -112,24 +116,41 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
                 )
             }
         }
-        DuelloCubugu(kilic.duello)
+        DuelloCubugu(kilic, kamera) { kamera = !kamera }
+        }
+
+        // Nişanda her zaman; düelloda (sayım/oyun/sonuç) kamera açıksa.
+        val e = kilic.duello.evre
+        if (e == Evre.NisanIzliyor || (kamera && (e is Evre.Sayim || e == Evre.Oyun || e is Evre.Bitti))) {
+            ArEkrani(kilic)
         }
     }
 }
 
 @Composable
-private fun DuelloCubugu(duello: com.ozden.isinkilici.duello.Duello) {
+private fun DuelloCubugu(kilic: Kilic, kamera: Boolean, kameraDegistir: () -> Unit) {
+    val duello = kilic.duello
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (duello.aktif && duello.bagli) {
             when (val e = duello.evre) {
-                Evre.Bekliyor -> Dugme("Başla") { duello.basla() }
+                Evre.Bekliyor -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Dugme("Başla") { duello.basla() }
+                        Dugme("Nişan") {
+                            kilic.kapat()  // nişanda bu telefon kılıç değil, gözdür
+                            duello.nisanBaslat()
+                        }
+                    }
+                    Dugme(if (kamera) "Düelloda kamera: açık" else "Düelloda kamera: kapalı", kameraDegistir)
+                }
+                Evre.NisanIzliyor -> {}
                 is Evre.Sayim -> {
                     Text("${e.kalan}", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold)
                     Text("Kılıcını rakibine doğrult", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 }
                 Evre.Oyun -> Canlar(duello)
-                is Evre.Nisan -> Text(
-                    if (e.kilitli) "iPhone seni görüyor" else "Kılıcını iPhone'a doğrult ve bekle",
+                is Evre.NisanKilic -> Text(
+                    if (e.kilitli) "Rakip seni görüyor" else "Kılıcını rakibine doğrult ve bekle",
                     color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                 )
                 is Evre.Bitti -> {

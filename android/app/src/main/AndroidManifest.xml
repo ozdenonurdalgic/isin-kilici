@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Nişan / düello kamerası: ARCore. Yoksa uygulama yine çalışır, yalnız kamera görünümü olmaz. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <!-- Android 12+: SENSOR_DELAY_FASTEST bu izin olmadan SecurityException atar. -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
 
@@ -13,6 +16,8 @@
         android:allowBackup="true"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
 
         <activity
             android:name=".AnaEtkinlik"

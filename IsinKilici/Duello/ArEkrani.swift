@@ -2,25 +2,40 @@ import SwiftUI
 import RealityKit
 import ARKit
 
-/// Nişan modu: kamerada rakibin bıçağını gerçek yerinde ve açısında gösterir (PLAN.md).
-struct NisanEkrani: View {
+/// Kamera görünümü: nişanda ve düelloda rakibin bıçağını gerçek yerinde ve açısında çizer (PLAN.md).
+struct ArEkrani: View {
+    @ObservedObject var kilic: Kilic
     @ObservedObject var duello: Duello
     @StateObject private var sahne = NisanSahnesi()
 
     var body: some View {
         ZStack {
             ARKabugu(arView: sahne.arView).ignoresSafeArea()
+            Color.red.opacity(0.45 * kilic.kirmizi).ignoresSafeArea().allowsHitTesting(false)
+            ustBilgi
+        }
+        .onAppear {
+            duello.pozGeldi = { [weak sahne, weak duello] yon in
+                sahne?.guncelle(yon: yon, renkSirasi: duello?.rakipRenk ?? 0)
+            }
+            duello.kalibreOldu = { [weak sahne] in sahne?.duelloKilitle() }
+        }
+        .onDisappear {
+            duello.pozGeldi = nil
+            duello.kalibreOldu = nil
+            sahne.durdur()
+        }
+    }
+
+    @ViewBuilder private var ustBilgi: some View {
+        switch duello.evre {
+        case .nisanIzliyor:
             Image(systemName: "plus")
                 .font(.system(size: 36, weight: .thin))
                 .foregroundStyle(.white)
                 .shadow(radius: 2)
             VStack {
-                Text(sahne.durum)
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(8)
-                    .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-                    .padding(.top, 12)
+                etiket(sahne.durum)
                 Spacer()
                 HStack(spacing: 20) {
                     dugme("Kapat") { duello.nisanBitir() }
@@ -28,16 +43,54 @@ struct NisanEkrani: View {
                 }
                 .padding(.bottom, 30)
             }
-        }
-        .onAppear {
-            duello.pozGeldi = { [weak sahne, weak duello] yon in
-                sahne?.guncelle(yon: yon, renkSirasi: duello?.rakipRenk ?? 0)
+        case .sayim(let n):
+            VStack(spacing: 8) {
+                Text("\(n)").font(.system(size: 80, weight: .bold)).foregroundStyle(.white).shadow(radius: 4)
+                etiket("Kılıcını rakibine doğrult")
             }
+        case .oyun:
+            VStack {
+                canlar
+                if !duello.teshis.isEmpty { etiket(duello.teshis) }
+                Spacer()
+                dugme("Bitir") { duello.durdur() }.padding(.bottom, 30)
+            }
+        case .bitti(let kazandim):
+            VStack(spacing: 14) {
+                canlar
+                Spacer()
+                Text(kazandim ? "Kazandın!" : "Kaybettin")
+                    .font(.largeTitle.bold()).foregroundStyle(kazandim ? .green : .red).shadow(radius: 4)
+                HStack(spacing: 20) {
+                    dugme("Çık") { duello.sonucuKapat() }
+                    dugme("Rövanş") { duello.basla() }
+                }
+                Spacer()
+            }
+        default:
+            EmptyView()
         }
-        .onDisappear {
-            duello.pozGeldi = nil
-            sahne.durdur()
+    }
+
+    private var canlar: some View {
+        HStack(spacing: 24) {
+            Text("Sen " + String(repeating: "♥", count: duello.benimCan))
+            Text("Rakip " + String(repeating: "♥", count: duello.rakipCan))
         }
+        .font(.headline.monospacedDigit())
+        .foregroundStyle(.white)
+        .padding(8)
+        .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.top, 12)
+    }
+
+    private func etiket(_ metin: String) -> some View {
+        Text(metin)
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(8)
+            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.top, 12)
     }
 
     private func dugme(_ baslik: String, _ eylem: @escaping () -> Void) -> some View {
@@ -64,7 +117,7 @@ final class NisanSahnesi: ObservableObject {
     private let bicak = Entity()
     private let katmanlar: [(ModelEntity, Float)]   // (parça, saydamlık); renkli olanlar
     private var el: SIMD3<Float>?
-    private var ileri = SIMD3<Float>(0, 0, -1)
+    private var ileri = SIMD3<Float>(0, 0, -1)       // arena +Y'nin (iPhone → Android) dünyadaki yönü
     private var renkSirasi = -1
 
     init() {
@@ -91,15 +144,13 @@ final class NisanSahnesi: ObservableObject {
 
     func durdur() { arView.session.pause() }
 
-    /// Ekran ortasındaki noktayı (LiDAR derinliği, yoksa 1.2 m) rakibin eli olarak sabitler.
+    /// Nişan: ekran ortasındaki noktayı (LiDAR derinliği, yoksa 1.2 m) rakibin eli olarak sabitler.
     func kilitle() -> Bool {
         guard let kare = arView.session.currentFrame else { return false }
         let k = kare.camera.transform
         let konum = SIMD3<Float>(k.columns.3.x, k.columns.3.y, k.columns.3.z)
         let bakis = -SIMD3<Float>(k.columns.2.x, k.columns.2.y, k.columns.2.z)  // kamera −Z'ye bakar
-        var yatay = SIMD3<Float>(bakis.x, 0, bakis.z)
-        guard simd_length(yatay) > 0.1 else { durum = "Telefonu daha yatay tut"; return false }
-        yatay = simd_normalize(yatay)
+        guard let yatay = yatayla(bakis) else { durum = "Telefonu daha yatay tut"; return false }
 
         var mesafe: Float = 1.2
         var lidar = false
@@ -113,7 +164,18 @@ final class NisanSahnesi: ObservableObject {
         return true
     }
 
-    /// `yon` arena çerçevesinde: +Y iPhone'dan rakibe, Z yukarı. ARKit'e çevirip bıçağı yerleştirir.
+    /// Düello geri sayımı sıfırı: kılıç (telefonun üst kenarı) rakibe doğrultulmuş; rakibin eli o yönde `elArasi` ileride.
+    func duelloKilitle() {
+        guard let kare = arView.session.currentFrame else { return }
+        let m = kare.camera.viewMatrix(for: .portrait).inverse
+        let konum = SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+        let ust = SIMD3<Float>(m.columns.1.x, m.columns.1.y, m.columns.1.z)
+        guard let yatay = yatayla(ust) else { return }
+        el = konum + yatay * Float(Arena.elArasi)
+        ileri = yatay
+    }
+
+    /// `yon` arena çerçevesinde (+Y iPhone'dan Android'e, Z yukarı); ARKit'e çevirip bıçağı yerleştirir.
     func guncelle(yon: V3, renkSirasi: Int) {
         guard let el else { return }
         if renkSirasi != self.renkSirasi { renkAyarla(renkSirasi) }
@@ -123,6 +185,11 @@ final class NisanSahnesi: ObservableObject {
         bicak.position = el + d * Float(Arena.kabzaPayi + Arena.bicakBoyu / 2)
         bicak.orientation = simd_quatf(from: yukari, to: d)
         bicak.isEnabled = true
+    }
+
+    private func yatayla(_ v: SIMD3<Float>) -> SIMD3<Float>? {
+        let y = SIMD3<Float>(v.x, 0, v.z)
+        return simd_length(y) > 0.1 ? simd_normalize(y) : nil
     }
 
     private func renkAyarla(_ sira: Int) {

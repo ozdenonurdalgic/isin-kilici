@@ -15,13 +15,13 @@ iOS (`IsinKilici/Duello/`) ve Android (`android/.../duello/`) bunu birebir uygul
 | PING | 0x02 | u32 gönderenin ms saati | Her 1 s. Android bağlantıyı bununla başlatır |
 | PONG | 0x03 | PING'deki 4 bayt aynen | Gönderen: gecikme = (şimdi − saat) / 2 |
 | CARPISMA | 0x10 | — | Düello dışında: yerel ivme çarpışması aynalanır. Düelloda: hakem → Android |
-| POZ | 0x20 | i16 x, i16 y, i16 z (×32767), u8 hız (0–255), u8 renk sırası (0 mavi, 1 yeşil, 2 kırmızı, 3 mor) | Android → iPhone, ≈60 Hz, oyunda ve kilitli nişanda. Arena çerçevesinde bıçak yönü. iPhone ≥7 baytı kabul eder |
+| POZ | 0x20 | i16 x, i16 y, i16 z (×32767), u8 hız (0–255), u8 renk sırası (0 mavi, 1 yeşil, 2 kırmızı, 3 mor) | **İki yön**, ≈60 Hz, oyunda ve kilitli nişanda (izlenen taraf). Arena çerçevesinde bıçak yönü; rakibin kamerası çizer. Alan ≥7 baytı kabul eder |
 | SAYIM | 0x21 | — | Hakem → Android: 3-2-1 başlat; sıfırda iki taraf kendini kalibre eder |
 | HAZIR | 0x22 | — | Android → hakem: "Başla/Rövanş"a basıldı |
 | ISABET | 0x23 | u8 hedef (0 iPhone, 1 Android), u8 iPhone canı, u8 Android canı | Hakem → Android |
 | BITTI | 0x24 | u8 kazanan (0 iPhone, 1 Android) | Hakem → Android |
-| NISAN | 0x25 | u8 1=başla / 0=bitir | iPhone → Android: nişan modu; Android kılıcını açar |
-| KALIBRE | 0x26 | — | iPhone → Android (nişanda "Kilitle"): Android o an yatay açısını −Y'ye sıfırlar, POZ akışı başlar |
+| NISAN | 0x25 | u8 1=başla / 0=bitir | **İki yön**, izleyenden izlenene: izlenen kılıcını açar |
+| KALIBRE | 0x26 | — | **İki yön**, izleyenden izlenene ("Kilitle"): izlenen o an yatay açısını sıfırlar (iPhone +Y, Android −Y), POZ akışı başlar |
 
 CARPISMA (düelloda), SAYIM, HAZIR, ISABET, BITTI, NISAN, KALIBRE "güvenli" gider: aynı sıra numarasıyla 30 ms arayla 3 kez;
 alan taraf son 16 sıra numarasını tutup tekrarı atar.
@@ -35,6 +35,8 @@ alan taraf son 16 sıra numarasını tutup tekrarı atar.
 - Çarpışma: bıçaklar arası < 7 cm'e girince ya da iki örnek arasında birbirinin içinden geçince.
 - İsabet: bıçak rakibin gövde silindirine (r 0.22 m) girdiği an, hız ≥ 0.15, son çarpışmadan 0.3 s sonra.
 
-## Nişan modu (izleyen iPhone, `IsinKilici/Duello/NisanEkrani.swift`)
-- Kilitle: ekran ortasının LiDAR derinliği (yoksa 1.2 m) → ARKit dünyasında rakibin eli; kameradan ele yatay yön = arena +Y.
-- Arena → ARKit: `f` yatay ileri, `up` (0,1,0), `r = f × up`; yön = x·r + y·f + z·up.
+## Kamera görünümü (`IsinKilici/Duello/ArEkrani.swift`, `android/.../ar/`)
+- Nişan (izleyen herhangi biri) ve düello (kamera ayarı açıksa sayım/oyun/sonuç) aynı ekranı kullanır.
+- Düello kilidi (sayım sıfırı): telefonun üst kenarının yatay yönünde `elArasi` ileride rakibin eli.
+- Nişan kilidi: ekran ortasına mesafe (iPhone LiDAR, Android ARCore hitTest; yoksa 1.2 m) → rakibin eli. Kameradan ele yatay yön iPhone için arena +Y, Android için −Y.
+- Arena → AR dünyası (ikisi de Y yukarı, sağ elli): `f` = arena +Y'nin dünyadaki yönü, `r = f × up`; yön = x·r + y·f + z·up.

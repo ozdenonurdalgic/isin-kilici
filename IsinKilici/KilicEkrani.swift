@@ -31,16 +31,19 @@ struct KilicEkrani: View {
                 VStack(spacing: 14) {
                     RenkSecici(secili: $renk)
                         .opacity(kilic.acik ? 0.35 : 1)
-                    DuelloCubugu(duello: kilic.duello) { kilic.kapat() }
+                    DuelloCubugu(kilic: kilic, duello: kilic.duello)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 12)
             }
         }
         .persistentSystemOverlays(.hidden)
+        // Yalnız arka plana geçince: izin uyarıları da sahneyi "inactive" yapar, düello orada kopmasın.
         .onChange(of: sahne) { _, yeni in
-            if yeni != .active { kilic.kapat(); kilic.duello.durdur() }
+            if yeni == .background { kilic.kapat(); kilic.duello.durdur() }
         }
+        .onAppear { kilic.duello.renkSirasi = KilicRengi.allCases.firstIndex(of: renk) ?? 0 }
+        .onChange(of: renk) { _, yeni in kilic.duello.renkSirasi = KilicRengi.allCases.firstIndex(of: yeni) ?? 0 }
     }
 }
 
@@ -91,8 +94,18 @@ private struct Kabza: View {
 }
 
 private struct DuelloCubugu: View {
+    let kilic: Kilic
     @ObservedObject var duello: Duello
-    let kilicKapat: () -> Void
+    @AppStorage("duelloKamera") private var kamera = true
+
+    /// Nişanda her zaman; düelloda (sayım/oyun/sonuç) kamera açıksa.
+    private var kameraGorunur: Bool {
+        switch duello.evre {
+        case .nisanIzliyor: return true
+        case .sayim, .oyun, .bitti: return kamera
+        default: return false
+        }
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -109,9 +122,8 @@ private struct DuelloCubugu: View {
                 Text(duello.teshis).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.5))
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { duello.evre == .nisan },
-                                              set: { if !$0 { duello.nisanBitir() } })) {
-            NisanEkrani(duello: duello)
+        .fullScreenCover(isPresented: Binding(get: { kameraGorunur }, set: { _ in })) {
+            ArEkrani(kilic: kilic, duello: duello)
         }
     }
 
@@ -121,12 +133,16 @@ private struct DuelloCubugu: View {
             HStack(spacing: 14) {
                 dugme("Başla") { duello.basla() }
                 dugme("Nişan") {
-                    kilicKapat()  // nişanda iPhone kılıç değil, gözdür
+                    kilic.kapat()  // nişanda bu telefon kılıç değil, gözdür
                     duello.nisanBaslat()
                 }
             }
-        case .nisan:
+            dugme(kamera ? "Düelloda kamera: açık" : "Düelloda kamera: kapalı") { kamera.toggle() }
+        case .nisanIzliyor:
             EmptyView()
+        case .nisanKilic(let kilitli):
+            Text(kilitli ? "Rakip seni görüyor" : "Kılıcını rakibine doğrult ve bekle")
+                .font(.headline).foregroundStyle(.white)
         case .sayim(let n):
             Text("\(n)").font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
             Text("Kılıcını rakibine doğrult").font(.footnote).foregroundStyle(.white.opacity(0.8))
