@@ -100,7 +100,7 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 40.dp),
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

@@ -100,7 +100,7 @@ final class Asa: ObservableObject {
             if simdi.timeIntervalSince(hazirZamani) > hazirSure { evre = .bos }
         case .etki(let b, let t):
             if simdi.timeIntervalSince(t) > Self.etkiSuresi(b) {
-                if b == .protego { ses.kalkan(false); titresim.kalkan(false) }
+                if b == .protego { ses.kalkan(false) }
                 evre = .bos
             }
         case .bos:
@@ -130,7 +130,8 @@ final class Asa: ObservableObject {
         guard case .hazir(let b) = evre, Date().timeIntervalSince(hazirZamani) > hareketAraligi else { return }
         let r = veri.rotationRate
         let w = (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot()
-        let ay = veri.userAcceleration.y
+        // CoreMotion ivmeyi ters işaretle verir (Android'in tersi): ileri itişte ilk tepe eksidir.
+        let ay = -veri.userAcceleration.y
         switch b.hareket {
         case .savur:
             if w > savurmaEsigi { cikar(b); return }
@@ -161,7 +162,7 @@ final class Asa: ObservableObject {
         case .stupefy:
             ses.simsek(); titresim.carp()
         case .protego:
-            ses.kalkan(true); titresim.kalkan(true)
+            ses.kalkan(true); titresim.kalkan()
         case .leviosa:
             yukseklik = 0; ses.lumos(); titresim.hafif()
         case .accio:

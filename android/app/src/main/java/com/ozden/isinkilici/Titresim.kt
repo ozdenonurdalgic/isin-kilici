@@ -76,6 +76,12 @@ class Titresim(baglam: Context) {
         sonGenlik = -1
     }
 
+    /** Asa, Protego: yumuşak açılan, sönen kalkan titreşimi. */
+    fun kalkan() {
+        val adimlar = 8
+        cal(LongArray(adimlar) { 100L }, IntArray(adimlar) { genlik(0.9f * (adimlar - it) / adimlar) }, tekrar = -1)
+    }
+
     private fun cal(sureler: LongArray, genlikler: IntArray, tekrar: Int) {
         if (!titrestirici.hasVibrator()) return
         if (genlikVar) {

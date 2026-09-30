@@ -30,6 +30,17 @@ Sonuçları:
     - Düelloda da kamera açık (ayar, varsayılan açık): sayım sıfırında rakibin eli 1 m ileriye sabitlenir, rakibin bıçağı çizilir.
 4. Eşik ayarı iki telefonla; gerekirse düelloda AR konum.
 
+## Asa modu (Harry Potter) — 2026-09-30
+Aynı uygulamada `Kılıç | Asa` mod seçici. Büyü = ses + hareket: adı söylenir (cihaz üstü konuşma tanıma,
+en-US + bulanık eşleme `Buyu.eslestir`) ya da çipe dokunulur → asa ucu hazır (3 s) → hareketle çıkar.
+Büyüler: Lumos (el feneri) / Nox, Expelliarmus / Stupefy (ışın), Protego (kalkan), Wingardium Leviosa (tüy, eğimle), Accio.
+Dosyalar: `IsinKilici/Asa/`, `android/.../asa/` (Buyu, BuyuDinleyici, Asa, AsaSesi, AsaEkrani).
+1. ◐ iOS tek telefon: yazıldı, derlendi, telefona kuruldu; büyüler/eşikler denenmedi.
+2. ◐ Android eşi: yazıldı, derlendi; telefona kurulmadı.
+3. Eşik + yazım ayarı telefonda (teşhis satırındaki duyulan metinden `yazimlar`a ekle; dürt/çek yönü doğru mu).
+4. Büyücü düellosu: `BUYU(tür)` paketi, asa yönü rakibe ~15° içindeyse isabet, Protego engeller,
+   Stupefy −1 can, Expelliarmus rakibi 3 s büyüsüz bırakır.
+
 ---
 Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.
 

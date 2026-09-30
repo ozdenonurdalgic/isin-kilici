@@ -95,8 +95,7 @@ final class Titresim {
     }
 
     /// Asa, Protego: yumuşak açılan, sönen kalkan titreşimi.
-    func kalkan(_ ac: Bool) {
-        guard ac else { return }
+    func kalkan() {
         rampa(bas: 0.9, son: 0.1, sure: 0.8)
     }
 
