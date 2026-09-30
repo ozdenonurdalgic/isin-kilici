@@ -28,8 +28,10 @@ class AnaEtkinlik : ComponentActivity() {
                 mutableStateOf(runCatching { KilicRengi.valueOf(tercihler.getString("renk", "MAVI")!!) }
                     .getOrDefault(KilicRengi.MAVI))
             }
+            kilic.duello.renkSirasi = renk.ordinal
             KilicEkrani(kilic, renk) {
                 renk = it
+                kilic.duello.renkSirasi = it.ordinal
                 tercihler.edit().putString("renk", it.name).apply()
             }
         }

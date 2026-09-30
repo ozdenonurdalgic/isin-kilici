@@ -4,10 +4,11 @@ import simd
 enum PaketTuru: UInt8 {
     case ping = 0x02, pong = 0x03, carpisma = 0x10
     case poz = 0x20, sayim = 0x21, hazir = 0x22, isabet = 0x23, bitti = 0x24
+    case nisan = 0x25, kalibre = 0x26
 }
 
 enum Evre: Equatable {
-    case bekliyor, sayim(Int), oyun, bitti(kazandim: Bool)
+    case bekliyor, sayim(Int), oyun, bitti(kazandim: Bool), nisan
 }
 
 /// Karşı telefonla bağlantı, geri sayım + kalibrasyon ve hakemlik (PROTOKOL.md). iPhone hakemdir.
@@ -22,10 +23,13 @@ final class Duello: ObservableObject {
     @Published private(set) var benimCan = tamCan
     @Published private(set) var rakipCan = tamCan
     @Published private(set) var teshis = ""
+    @Published private(set) var rakipRenk = 0
 
     var carpismaGeldi: (() -> Void)?
     var isabetGeldi: ((_ bana: Bool) -> Void)?
     var kilicAc: (() -> Void)?
+    /// Nişan modunda her POZ'da rakibin arena çerçevesindeki bıçak yönü.
+    var pozGeldi: ((V3) -> Void)?
 
     private let ag = AgSunucu()
     private var zamanlayici: Timer?
@@ -79,6 +83,25 @@ final class Duello: ObservableObject {
     func basla() {
         guard bagli else { return }
         sayimBaslat()
+    }
+
+    /// Nişan: iPhone kamerasında rakibin kılıcı. Android kılıcını açar, Kilitle'de kalibre olur.
+    func nisanBaslat() {
+        guard bagli, !oyunda else { return }
+        sayimZamanlayici?.invalidate()
+        evre = .nisan
+        gonderGuvenli(.nisan, [1])
+    }
+
+    func nisanBitir() {
+        guard evre == .nisan else { return }
+        gonderGuvenli(.nisan, [0])
+        evre = .bekliyor
+    }
+
+    /// iPhone rakibi kilitlediği an Android yatay açısını −Y'ye sıfırlar.
+    func kilitle() {
+        if evre == .nisan { gonderGuvenli(.kalibre) }
     }
 
     /// Düello dışında yerel ivme çarpışması öbür telefona aynalanır.
@@ -182,18 +205,20 @@ final class Duello: ObservableObject {
             guard veri.count == 4 else { return }
             gecikme = Int(ms() &- sayi(veri)) / 2
         case .poz:
-            guard veri.count == 7 else { return }
+            guard veri.count >= 7 else { return }
+            if veri.count >= 8 { rakipRenk = Int(veri[7]) }
             let v = V3(Double(int16(veri, 0)), Double(int16(veri, 2)), Double(int16(veri, 4))) / 32767
             rakipYon = simd_length(v) > 0.5 ? simd_normalize(v) : nil
             rakipHiz = Double(veri[6]) / 255
             rakipZaman = simdi()
+            if evre == .nisan, let y = rakipYon { pozGeldi?(y) }
         case .hazir:
-            guard yeni(b[1]), evre != .oyun else { return }
+            guard yeni(b[1]), evre != .oyun, evre != .nisan else { return }
             if case .sayim = evre { return }
             sayimBaslat()
         case .carpisma:
             if yeni(b[1]), !oyunda { carpismaGeldi?() }
-        case .sayim, .isabet, .bitti:
+        case .sayim, .isabet, .bitti, .nisan, .kalibre:
             break  // yalnız hakemden Android'e gider
         }
     }

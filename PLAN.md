@@ -25,7 +25,9 @@ Sonuçları:
 1. ✅ Android tek başına kılıç.
 2. ✅ Wi-Fi bağlantısı + PING/PONG gecikme satırı + çarpışma aynalama.
 3. Poz akışı + kalibrasyon + açı modeli çarpışma/isabet, canlar. (Yazıldı, iki telefonla denenmedi.)
-4. Eşik ayarı iki telefonla; gerekirse AR.
+3b. Nişan modu: iPhone kamerasında (ARKit + LiDAR) Tecno'nun kılıcı gerçek yerinde. (Yazıldı, iki telefonla denenmedi.)
+    Sonra: tersi (Tecno izler, ARCore — Camon 40 Pro destekli).
+4. Eşik ayarı iki telefonla; gerekirse düelloda AR konum.
 
 ---
 Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.

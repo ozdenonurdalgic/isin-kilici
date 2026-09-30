@@ -31,7 +31,7 @@ struct KilicEkrani: View {
                 VStack(spacing: 14) {
                     RenkSecici(secili: $renk)
                         .opacity(kilic.acik ? 0.35 : 1)
-                    DuelloCubugu(duello: kilic.duello)
+                    DuelloCubugu(duello: kilic.duello) { kilic.kapat() }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 12)
@@ -92,6 +92,7 @@ private struct Kabza: View {
 
 private struct DuelloCubugu: View {
     @ObservedObject var duello: Duello
+    let kilicKapat: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
@@ -108,12 +109,24 @@ private struct DuelloCubugu: View {
                 Text(duello.teshis).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.5))
             }
         }
+        .fullScreenCover(isPresented: Binding(get: { duello.evre == .nisan },
+                                              set: { if !$0 { duello.nisanBitir() } })) {
+            NisanEkrani(duello: duello)
+        }
     }
 
     @ViewBuilder private var oyun: some View {
         switch duello.evre {
         case .bekliyor:
-            dugme("Başla") { duello.basla() }
+            HStack(spacing: 14) {
+                dugme("Başla") { duello.basla() }
+                dugme("Nişan") {
+                    kilicKapat()  // nişanda iPhone kılıç değil, gözdür
+                    duello.nisanBaslat()
+                }
+            }
+        case .nisan:
+            EmptyView()
         case .sayim(let n):
             Text("\(n)").font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
             Text("Kılıcını rakibine doğrult").font(.footnote).foregroundStyle(.white.opacity(0.8))

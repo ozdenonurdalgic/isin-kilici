@@ -128,6 +128,10 @@ private fun DuelloCubugu(duello: com.ozden.isinkilici.duello.Duello) {
                     Text("Kılıcını rakibine doğrult", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 }
                 Evre.Oyun -> Canlar(duello)
+                is Evre.Nisan -> Text(
+                    if (e.kilitli) "iPhone seni görüyor" else "Kılıcını iPhone'a doğrult ve bekle",
+                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                )
                 is Evre.Bitti -> {
                     Canlar(duello)
                     Text(if (e.kazandim) "Kazandın!" else "Kaybettin", fontSize = 28.sp, fontWeight = FontWeight.Bold,

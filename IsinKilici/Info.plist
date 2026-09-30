@@ -22,6 +22,8 @@
 	<array>
 		<string>_isinkilici._udp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Nişan modunda rakibin kılıcını kamera görüntüsüne çizer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Düello için aynı Wi-Fi'deki öbür telefonu bulur.</string>
 </dict>

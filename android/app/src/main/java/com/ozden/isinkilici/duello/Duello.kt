@@ -22,12 +22,16 @@ private const val SAYIM: Byte = 0x21
 private const val HAZIR: Byte = 0x22
 private const val ISABET: Byte = 0x23
 private const val BITTI: Byte = 0x24
+private const val NISAN: Byte = 0x25
+private const val KALIBRE: Byte = 0x26
 
 sealed interface Evre {
     data object Bekliyor : Evre
     data class Sayim(val kalan: Int) : Evre
     data object Oyun : Evre
     data class Bitti(val kazandim: Boolean) : Evre
+    /** iPhone kamerasında bu kılıç gösteriliyor; kilitli = iPhone kalibre etti, POZ akıyor. */
+    data class Nisan(val kilitli: Boolean) : Evre
 }
 
 /**
@@ -49,6 +53,8 @@ class Duello(baglam: Context) {
     var carpismaGeldi: (() -> Unit)? = null
     var isabetGeldi: ((bana: Boolean) -> Unit)? = null
     var kilicAc: (() -> Unit)? = null
+    /** Seçili renk sırası (KilicRengi.ordinal); POZ ile iPhone'a gider, nişanda bıçak bu renkte çizilir. */
+    var renkSirasi = 0
 
     private val ag = AgIstemci(baglam)
     private val ana = Handler(Looper.getMainLooper())
@@ -112,13 +118,14 @@ class Duello(baglam: Context) {
     fun hareket(x: Double, y: Double, z: Double, hiz: Float) {
         sonYerel[0] = x; sonYerel[1] = y; sonYerel[2] = z
         val aci = kalibreAci ?: return
-        if (!oyunda) return
+        if (!oyunda && (evre as? Evre.Nisan)?.kilitli != true) return
         val c = cos(aci); val s = sin(aci)
         val ax = c * x - s * y; val ay = s * x + c * y
         val simdi = SystemClock.uptimeMillis()
         if (simdi - sonPoz >= 15) {  // ≈60 Hz
             sonPoz = simdi
-            val veri = kisa(ax) + kisa(ay) + kisa(z) + byteArrayOf((hiz * 255).roundToInt().coerceIn(0, 255).toByte())
+            val veri = kisa(ax) + kisa(ay) + kisa(z) +
+                byteArrayOf((hiz * 255).roundToInt().coerceIn(0, 255).toByte(), renkSirasi.toByte())
             gonder(POZ, veri)
         }
         if (simdi - sonTeshis > 100) {
@@ -141,10 +148,14 @@ class Duello(baglam: Context) {
         override fun run() {
             val e = evre as? Evre.Sayim ?: return
             if (e.kalan > 1) { evre = Evre.Sayim(e.kalan - 1); ana.postDelayed(this, 1000); return }
-            // Android rakibe −Y yönünde bakar.
-            kalibreAci = -PI / 2 - atan2(sonYerel[1], sonYerel[0])
+            kalibreEt()
             evre = Evre.Oyun
         }
+    }
+
+    /** Kılıç şu an rakibe doğrultulmuş kabul edilir; Android rakibe −Y yönünde bakar. */
+    private fun kalibreEt() {
+        kalibreAci = -PI / 2 - atan2(sonYerel[1], sonYerel[0])
     }
 
     private fun oyunuBirak() {
@@ -195,6 +206,20 @@ class Duello(baglam: Context) {
                 isabetGeldi?.invoke(bana)
             }
             BITTI -> if (yeni(b[1]) && veri.isNotEmpty()) evre = Evre.Bitti(kazandim = veri[0].toInt() == 1)
+            NISAN -> if (yeni(b[1]) && veri.isNotEmpty()) {
+                if (veri[0].toInt() == 1) {
+                    ana.removeCallbacks(sayimGorevi)
+                    kilicAc?.invoke()
+                    kalibreAci = null
+                    evre = Evre.Nisan(kilitli = false)
+                } else if (evre is Evre.Nisan) {
+                    oyunuBirak()
+                }
+            }
+            KALIBRE -> if (yeni(b[1]) && evre is Evre.Nisan) {
+                kalibreEt()
+                evre = Evre.Nisan(kilitli = true)
+            }
         }
     }
 
