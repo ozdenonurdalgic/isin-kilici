@@ -59,8 +59,13 @@ class Kilic(baglam: Context) : SensorEventListener {
         ses.ac(true)
         titresim.atesle()
         titresim.ugultuCal(true)
-        jiroskop?.let { algilayicilar.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST) }
-        ivmeOlcer?.let { algilayicilar.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST) }
+        listOfNotNull(jiroskop, ivmeOlcer).forEach { dinle(it) }
+    }
+
+    private fun dinle(algilayici: Sensor) {
+        // İzin reddedilirse oyun hızına (≈50 Hz) düş; çökme.
+        runCatching { algilayicilar.registerListener(this, algilayici, SensorManager.SENSOR_DELAY_FASTEST) }
+            .onFailure { algilayicilar.registerListener(this, algilayici, SensorManager.SENSOR_DELAY_GAME) }
     }
 
     fun kapat() {

@@ -39,18 +39,7 @@ class SesMotoru {
     fun baslat() {
         if (calisiyor) return
         val enAz = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            .setAudioFormat(AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .setSampleRate(sr)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(max(enAz, kare * 4 * 2))
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        val t = runCatching { izKur(enAz, dusukGecikme = true) }.getOrElse { izKur(enAz, dusukGecikme = false) }
         iz = t
         calisiyor = true
         t.play()
@@ -61,6 +50,21 @@ class SesMotoru {
                 t.write(tampon, 0, kare, AudioTrack.WRITE_BLOCKING)
             }
         }.apply { priority = Thread.MAX_PRIORITY; start() }
+    }
+
+    private fun izKur(enAz: Int, dusukGecikme: Boolean): AudioTrack {
+        val b = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .setAudioFormat(AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                .setSampleRate(sr)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(max(enAz, kare * 4 * 2))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+        if (dusukGecikme) b.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        return b.build()
     }
 
     fun durdur() {
