@@ -34,6 +34,8 @@ class Asa(private val baglam: Context) : SensorEventListener {
     var duyulanMetin by mutableStateOf(""); private set
     var dinliyor by mutableStateOf(false); private set
     var dinlemeHatasi by mutableStateOf<String?>(null); private set
+    /** Teşhis: tanıyıcının durumu (hizmet · dil · durum · seviye · son hata). */
+    var dinlemeDurumu by mutableStateOf(""); private set
 
     // Ayar sabitleri: telefonda denerken buradan inceltilir (iOS ile aynı birimler).
     private val savurmaEsigi = 5f       // rad/s
@@ -60,6 +62,7 @@ class Asa(private val baglam: Context) : SensorEventListener {
     private val dinleyici = BuyuDinleyici(baglam).also {
         it.duyuldu = { b -> hazirla(b) }
         it.metinGeldi = { m -> duyulanMetin = m }
+        it.durumGeldi = { d -> dinlemeDurumu = d }
     }
     private val el = Handler(Looper.getMainLooper())
     private val tikGorevi = object : Runnable {

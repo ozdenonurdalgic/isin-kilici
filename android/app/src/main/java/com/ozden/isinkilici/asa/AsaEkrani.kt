@@ -90,7 +90,8 @@ fun AsaEkrani(asa: Asa) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val hata = asa.dinlemeHatasi
                 if (hata != null) Text(hata, color = Color(1f, 0.6f, 0.2f, 0.8f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                else if (asa.dinliyor) Text("🎙 dinliyor", color = Color.Green.copy(alpha = 0.7f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                else if (asa.dinliyor) Text("🎙 " + asa.dinlemeDurumu, color = Color.Green.copy(alpha = 0.7f), fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
                 if (asa.duyulanMetin.isNotEmpty()) Text("“${asa.duyulanMetin.takeLast(40)}”",
                     color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
