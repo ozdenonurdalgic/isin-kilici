@@ -38,7 +38,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.sin
 
 @Composable
@@ -83,9 +86,13 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
             ) { kilic.degistir() })
         }
 
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         Row(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 40.dp)
-                .alpha(if (kilic.acik) 0.35f else 1f),
+            Modifier.fillMaxWidth().alpha(if (kilic.acik) 0.35f else 1f),
             horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         ) {
             KilicRengi.entries.forEach { r ->
@@ -95,6 +102,24 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
                         .clickable { renkSec(r) }
                 )
             }
+        }
+        DuelloCubugu(kilic.duello)
+        }
+    }
+}
+
+@Composable
+private fun DuelloCubugu(duello: com.ozden.isinkilici.duello.Duello) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            if (duello.aktif) "Düelloyu bitir" else "Düello",
+            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                .clickable { duello.degistir() }.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        if (duello.aktif) {
+            Text(duello.durumMetni, fontSize = 12.sp,
+                color = if (duello.bagli) Color.Green else Color.White.copy(alpha = 0.7f))
         }
     }
 }

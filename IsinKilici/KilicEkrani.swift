@@ -24,15 +24,18 @@ struct KilicEkrani: View {
                 }
                 .padding(.bottom, 24)
 
-                RenkSecici(secili: $renk)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 12)
-                    .opacity(kilic.acik ? 0.35 : 1)
+                VStack(spacing: 14) {
+                    RenkSecici(secili: $renk)
+                        .opacity(kilic.acik ? 0.35 : 1)
+                    DuelloCubugu(duello: kilic.duello)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 12)
             }
         }
         .persistentSystemOverlays(.hidden)
         .onChange(of: sahne) { _, yeni in
-            if yeni != .active { kilic.kapat() }
+            if yeni != .active { kilic.kapat(); kilic.duello.durdur() }
         }
     }
 }
@@ -80,6 +83,25 @@ private struct Kabza: View {
             RoundedRectangle(cornerRadius: 6).fill(metal).frame(width: 36, height: 14)
         }
         .contentShape(Rectangle())
+    }
+}
+
+private struct DuelloCubugu: View {
+    @ObservedObject var duello: Duello
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button(duello.aktif ? "Düelloyu bitir" : "Düello") { duello.degistir() }
+                .font(.subheadline.bold())
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                .background(Capsule().stroke(Color.white.opacity(0.6)))
+                .foregroundStyle(.white)
+            if duello.aktif {
+                Text(duello.durumMetni)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(duello.bagli ? .green : .white.opacity(0.7))
+            }
+        }
     }
 }
 

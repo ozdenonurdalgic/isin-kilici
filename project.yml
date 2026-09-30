@@ -12,6 +12,11 @@ targets:
     type: application
     platform: iOS
     sources: [IsinKilici]
+    info:
+      path: IsinKilici/Info.plist
+      properties:
+        NSBonjourServices: [_isinkilici._udp]
+        NSLocalNetworkUsageDescription: Düello için aynı Wi-Fi'deki öbür telefonu bulur.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ozden.isinkilici

@@ -11,6 +11,25 @@ Sonuçları:
 - Android'de kılıç uygulaması yok → iOS sürümünün **Kotlin/Compose portu** gerekiyor
   (kalıp: `/Users/kemal/islami ogrenme/kelime-meal-android`, JDK 21, `derle.sh`).
 
+## Karar değişikliği (2026-09-30)
+- Taşıma: **BLE yerine aynı Wi-Fi üzerinden UDP**. iPhone `_isinkilici._udp` Bonjour servisi yayınlar,
+  Android NsdManager ile bulur. Gecikme 5–15 ms; poz akışı (60 Hz) için gerekli. Ayrıntı: `PROTOKOL.md`.
+- Çarpışma: zamanlama yerine **açı modeli** (kullanıcı gerçekçilik istedi):
+  - Başta iki oyuncu karşılıklı durup kılıçları çaprazlar → iki telefonun "ileri" yönü eşitlenir.
+  - Eller ~1,5 m arayla sabit varsayılır; her telefon 1 m'lik sanal bıçağını 3B hesaplar, yönünü 60 Hz gönderir.
+  - Bıçak doğru parçaları arası mesafe < ~8 cm → çarpışma; bıçak ucu rakibin gövde bölgesine girerse → isabet.
+- AR (kamerayla gerçek konum) sonraki seçenek; önce Tecno'nun ARCore desteği kontrol edilecek.
+- UWB yok (Tecno'da donanım yok).
+
+## Sıra (güncel)
+1. ✅ Android tek başına kılıç.
+2. Wi-Fi bağlantısı + PING/PONG gecikme satırı + çarpışma aynalama.
+3. Poz akışı + kalibrasyon + açı modeli çarpışma/isabet, canlar.
+4. Eşik ayarı iki telefonla; gerekirse AR.
+
+---
+Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.
+
 ## Oyun kuralı (zamanlama)
 - **Saldırı**: dönme hızı tepe değeri `saldiriEsigi`'ni (≈6 rad/s) geçen savuruş; 0.6 s bekleme.
 - Saldıran telefon `SALDIRI` gönderir ve kendi tarafında savurma sesi çalar.

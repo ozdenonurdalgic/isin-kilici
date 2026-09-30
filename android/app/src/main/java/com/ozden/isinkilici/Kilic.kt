@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.ozden.isinkilici.duello.Duello
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -44,10 +45,13 @@ class Kilic(baglam: Context) : SensorEventListener {
     private val onceki = FloatArray(3)
     private var sonCarpisma = 0L
 
+    val duello = Duello(baglam).also { it.carpismaGeldi = { carp(bildir = false) } }
+
     fun baslat() = ses.baslat()
 
     fun durdur() {
         kapat()
+        duello.durdur()
         ses.durdur()
     }
 
@@ -100,7 +104,7 @@ class Kilic(baglam: Context) : SensorEventListener {
                 val simdi = SystemClock.uptimeMillis()
                 if (g > carpismaIvmesi && sarsinti > carpismaSarsintisi && simdi - sonCarpisma > carpismaAraligi) {
                     sonCarpisma = simdi
-                    carp()
+                    carp(bildir = true)
                 }
             }
         }
@@ -108,7 +112,9 @@ class Kilic(baglam: Context) : SensorEventListener {
 
     override fun onAccuracyChanged(algilayici: Sensor?, dogruluk: Int) {}
 
-    private fun carp() {
+    private fun carp(bildir: Boolean) {
+        if (!acik) return
+        if (bildir) duello.carpismaBildir()
         ses.carp()
         titresim.carp()
         carpismaSayaci++

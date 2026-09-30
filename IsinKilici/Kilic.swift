@@ -33,9 +33,12 @@ final class Kilic: ObservableObject {
     private var oncekiIvme = CMAcceleration(x: 0, y: 0, z: 0)
     private var sonCarpisma = Date.distantPast
 
+    let duello = Duello()
+
     init() {
         ses.baslat()
         titresim.baslat()
+        duello.carpismaGeldi = { [weak self] in self?.carp(bildir: false) }
     }
 
     func degistir() { acik ? kapat() : ac() }
@@ -81,11 +84,13 @@ final class Kilic: ObservableObject {
         oncekiIvme = a
         if g > carpismaIvmesi, sarsinti > carpismaSarsintisi,
            Date().timeIntervalSince(sonCarpisma) > carpismaAraligi {
-            carp()
+            carp(bildir: true)
         }
     }
 
-    private func carp() {
+    private func carp(bildir: Bool) {
+        guard acik else { return }
+        if bildir { duello.carpismaBildir() }
         sonCarpisma = Date()
         ses.carp()
         titresim.carp()
