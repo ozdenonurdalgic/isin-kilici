@@ -8,6 +8,7 @@ final class SesMotoru {
     private var acik = false
     private var hizHedef: Float = 0
     private var carpismaSayaci = 0
+    private var isabetSayaci = 0
 
     // Yalnız ses iş parçacığının durumu
     private var oncekiAcik = false
@@ -15,6 +16,10 @@ final class SesMotoru {
     private var hiz: Float = 0
     private var carpisma: Float = 0
     private var sonCarpisma = 0
+    private var isabetZarf: Float = 0
+    private var sonIsabet = 0
+    private var faz4: Float = 0
+    private var isabetSuzgec: Float = 0
     private var faz1: Float = 0, faz2: Float = 0, faz3: Float = 0, lfoFaz: Float = 0
     private var suzgec1: Float = 0, suzgec2: Float = 0, carpismaSuzgec: Float = 0
     private var tohum: UInt32 = 0x9E3779B9
@@ -40,6 +45,7 @@ final class SesMotoru {
     func ac(_ deger: Bool) { acik = deger }
     func hizAyarla(_ deger: Float) { hizHedef = deger }
     func carp() { carpismaSayaci &+= 1 }
+    func isabet() { isabetSayaci &+= 1 }
 
     private func gurultu() -> Float {
         tohum ^= tohum << 13; tohum ^= tohum >> 17; tohum ^= tohum << 5
@@ -51,6 +57,7 @@ final class SesMotoru {
         if acikSimdi && !oncekiAcik { carpisma = max(carpisma, 0.45) }  // ateşleme patlaması
         oncekiAcik = acikSimdi
         if carpismaSayaci != sonCarpisma { sonCarpisma = carpismaSayaci; carpisma = 1 }
+        if isabetSayaci != sonIsabet { sonIsabet = isabetSayaci; isabetZarf = 1 }
 
         let hedefUzunluk: Float = acikSimdi ? 1 : 0
         let hizH = hizHedef
@@ -58,6 +65,8 @@ final class SesMotoru {
         let uzunlukAdim = dt / (acikSimdi ? 0.35 : 0.5)
         let hizKatsayi = 1 - exp(-dt / 0.04)
         let carpismaSonum = exp(-dt / 0.12)
+        let isabetSonum = exp(-dt / 0.25)
+        let ki = 1 - exp(-2 * Float.pi * 700 / sr)
         let ikiPi = 2 * Float.pi
         // Hışırtı bandı savurma hızıyla yukarı kayar.
         let kesim = 250 + 2600 * hizH
@@ -70,7 +79,8 @@ final class SesMotoru {
             else if uzunluk > hedefUzunluk { uzunluk = max(hedefUzunluk, uzunluk - uzunlukAdim) }
             hiz += (hizH - hiz) * hizKatsayi
             carpisma *= carpismaSonum
-            if uzunluk <= 0 && carpisma < 0.001 { cikis[i] = 0; continue }
+            isabetZarf *= isabetSonum
+            if uzunluk <= 0 && carpisma < 0.001 && isabetZarf < 0.001 { cikis[i] = 0; continue }
 
             let f0 = 90 * (0.55 + 0.45 * uzunluk) * (1 + 0.22 * hiz)
             faz1 += f0 * dt; faz1 -= floor(faz1)
@@ -94,7 +104,12 @@ final class SesMotoru {
             let citirti: Float = abs(g) > 0.97 ? g : 0
             let carpma = (carpismaSuzgec * 1.2 + citirti) * carpisma
 
-            cikis[i] = tanh((ugultu + hisirti + carpma) * 0.8) * 0.9
+            // İsabet: boğuk, alçak bir gümleme + kısık cızırtı.
+            faz4 += 55 * (1 + 0.5 * isabetZarf) * dt; faz4 -= floor(faz4)
+            isabetSuzgec += (g - isabetSuzgec) * ki
+            let darbe = (0.9 * sin(ikiPi * faz4) + 1.5 * isabetSuzgec) * isabetZarf
+
+            cikis[i] = tanh((ugultu + hisirti + carpma + darbe) * 0.8) * 0.9
         }
     }
 }

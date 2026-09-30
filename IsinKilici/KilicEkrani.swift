@@ -24,6 +24,10 @@ struct KilicEkrani: View {
                 }
                 .padding(.bottom, 24)
 
+                Color.red.opacity(0.45 * kilic.kirmizi)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+
                 VStack(spacing: 14) {
                     RenkSecici(secili: $renk)
                         .opacity(kilic.acik ? 0.35 : 1)
@@ -91,17 +95,52 @@ private struct DuelloCubugu: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Button(duello.aktif ? "Düelloyu bitir" : "Düello") { duello.degistir() }
-                .font(.subheadline.bold())
-                .padding(.horizontal, 16).padding(.vertical, 6)
-                .background(Capsule().stroke(Color.white.opacity(0.6)))
-                .foregroundStyle(.white)
+            if duello.aktif, duello.bagli { oyun }
+            if duello.evre != .oyun {
+                dugme(duello.aktif ? "Düelloyu bitir" : "Düello") { duello.degistir() }
+            }
             if duello.aktif {
                 Text(duello.durumMetni)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(duello.bagli ? .green : .white.opacity(0.7))
             }
+            if !duello.teshis.isEmpty {
+                Text(duello.teshis).font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.5))
+            }
         }
+    }
+
+    @ViewBuilder private var oyun: some View {
+        switch duello.evre {
+        case .bekliyor:
+            dugme("Başla") { duello.basla() }
+        case .sayim(let n):
+            Text("\(n)").font(.system(size: 64, weight: .bold)).foregroundStyle(.white)
+            Text("Kılıcını rakibine doğrult").font(.footnote).foregroundStyle(.white.opacity(0.8))
+        case .oyun:
+            canlar
+        case .bitti(let kazandim):
+            canlar
+            Text(kazandim ? "Kazandın!" : "Kaybettin").font(.title.bold()).foregroundStyle(kazandim ? .green : .red)
+            dugme("Rövanş") { duello.basla() }
+        }
+    }
+
+    private var canlar: some View {
+        HStack(spacing: 24) {
+            Text("Sen " + String(repeating: "♥", count: duello.benimCan))
+            Text("Rakip " + String(repeating: "♥", count: duello.rakipCan))
+        }
+        .font(.headline.monospacedDigit())
+        .foregroundStyle(.white)
+    }
+
+    private func dugme(_ baslik: String, _ eylem: @escaping () -> Void) -> some View {
+        Button(baslik, action: eylem)
+            .font(.subheadline.bold())
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .background(Capsule().stroke(Color.white.opacity(0.6)))
+            .foregroundStyle(.white)
     }
 }
 

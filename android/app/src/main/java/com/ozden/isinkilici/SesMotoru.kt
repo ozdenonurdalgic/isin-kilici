@@ -21,6 +21,7 @@ class SesMotoru {
     @Volatile private var acik = false
     @Volatile private var hizHedef = 0f
     @Volatile private var carpismaSayaci = 0
+    @Volatile private var isabetSayaci = 0
     @Volatile private var calisiyor = false
 
     // Yalnız ses iş parçacığının durumu
@@ -29,6 +30,10 @@ class SesMotoru {
     private var hiz = 0f
     private var carpisma = 0f
     private var sonCarpisma = 0
+    private var isabetZarf = 0f
+    private var sonIsabet = 0
+    private var faz4 = 0f
+    private var isabetSuzgec = 0f
     private var faz1 = 0f; private var faz2 = 0f; private var faz3 = 0f; private var lfoFaz = 0f
     private var suzgec1 = 0f; private var suzgec2 = 0f; private var carpismaSuzgec = 0f
     private var tohum = 0x9E3779B9.toInt()
@@ -77,6 +82,7 @@ class SesMotoru {
     fun ac(deger: Boolean) { acik = deger }
     fun hizAyarla(deger: Float) { hizHedef = deger }
     fun carp() { carpismaSayaci++ }
+    fun isabet() { isabetSayaci++ }
 
     private fun gurultu(): Float {
         tohum = tohum xor (tohum shl 13); tohum = tohum xor (tohum ushr 17); tohum = tohum xor (tohum shl 5)
@@ -89,6 +95,8 @@ class SesMotoru {
         oncekiAcik = acikSimdi
         val cs = carpismaSayaci
         if (cs != sonCarpisma) { sonCarpisma = cs; carpisma = 1f }
+        val iss = isabetSayaci
+        if (iss != sonIsabet) { sonIsabet = iss; isabetZarf = 1f }
 
         val hedefUzunluk = if (acikSimdi) 1f else 0f
         val hizH = hizHedef
@@ -96,19 +104,22 @@ class SesMotoru {
         val uzunlukAdim = dt / (if (acikSimdi) 0.35f else 0.5f)
         val hizKatsayi = 1f - exp(-dt / 0.04f)
         val carpismaSonum = exp(-dt / 0.12f)
+        val isabetSonum = exp(-dt / 0.25f)
         val ikiPi = (2 * PI).toFloat()
         // Hışırtı bandı savurma hızıyla yukarı kayar.
         val kesim = 250f + 2600f * hizH
         val k1 = 1f - exp(-ikiPi * kesim / sr)
         val k2 = 1f - exp(-ikiPi * kesim * 0.3f / sr)
         val kc = 1f - exp(-ikiPi * 5000f / sr)
+        val ki = 1f - exp(-ikiPi * 700f / sr)
 
         for (i in cikis.indices) {
             if (uzunluk < hedefUzunluk) uzunluk = min(hedefUzunluk, uzunluk + uzunlukAdim)
             else if (uzunluk > hedefUzunluk) uzunluk = max(hedefUzunluk, uzunluk - uzunlukAdim)
             hiz += (hizH - hiz) * hizKatsayi
             carpisma *= carpismaSonum
-            if (uzunluk <= 0f && carpisma < 0.001f) { cikis[i] = 0f; continue }
+            isabetZarf *= isabetSonum
+            if (uzunluk <= 0f && carpisma < 0.001f && isabetZarf < 0.001f) { cikis[i] = 0f; continue }
 
             val f0 = 90f * (0.55f + 0.45f * uzunluk) * (1f + 0.22f * hiz)
             faz1 += f0 * dt; faz1 -= floor(faz1)
@@ -132,7 +143,12 @@ class SesMotoru {
             val citirti = if (abs(g) > 0.97f) g else 0f
             val carpma = (carpismaSuzgec * 1.2f + citirti) * carpisma
 
-            cikis[i] = tanh((ugultu + hisirti + carpma) * 0.8f) * 0.9f
+            // İsabet: boğuk, alçak bir gümleme + kısık cızırtı.
+            faz4 += 55f * (1f + 0.5f * isabetZarf) * dt; faz4 -= floor(faz4)
+            isabetSuzgec += (g - isabetSuzgec) * ki
+            val darbe = (0.9f * sin(ikiPi * faz4) + 1.5f * isabetSuzgec) * isabetZarf
+
+            cikis[i] = tanh((ugultu + hisirti + carpma + darbe) * 0.8f) * 0.9f
         }
     }
 }

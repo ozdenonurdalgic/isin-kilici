@@ -72,6 +72,28 @@ final class Titresim {
         ], [])
     }
 
+    /// Darbe yiyen: ağır, uzun, boğuk.
+    func isabet() {
+        cal([
+            CHHapticEvent(eventType: .hapticTransient, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3),
+            ], relativeTime: 0),
+            CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.05),
+            ], relativeTime: 0, duration: 0.45),
+        ], [])
+    }
+
+    /// Darbe vuran: kısa bir onay tıkı.
+    func hafif() {
+        cal([CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.6),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.9),
+        ], relativeTime: 0)], [])
+    }
+
     private func rampa(bas: Float, son: Float, sure: TimeInterval) {
         let olay = CHHapticEvent(eventType: .hapticContinuous, parameters: [
             CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),

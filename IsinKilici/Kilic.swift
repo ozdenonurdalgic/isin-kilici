@@ -19,6 +19,7 @@ final class Kilic: ObservableObject {
     @Published private(set) var acik = false
     @Published private(set) var hiz: Double = 0
     @Published var parlama: Double = 0
+    @Published var kirmizi: Double = 0
 
     // Ayar sabitleri: telefonda denerken buradan inceltilir.
     private let hizEsigi = 0.6          // rad/s; altı "durgun"
@@ -39,6 +40,8 @@ final class Kilic: ObservableObject {
         ses.baslat()
         titresim.baslat()
         duello.carpismaGeldi = { [weak self] in self?.carp(bildir: false) }
+        duello.isabetGeldi = { [weak self] bana in self?.isabet(bana: bana) }
+        duello.kilicAc = { [weak self] in self?.ac() }
     }
 
     func degistir() { acik ? kapat() : ac() }
@@ -52,7 +55,11 @@ final class Kilic: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
         guard hareket.isDeviceMotionAvailable else { return }
         hareket.deviceMotionUpdateInterval = 1.0 / 100
-        hareket.startDeviceMotionUpdates(to: .main) { [weak self] veri, _ in
+        // Z dikey, yatay açı keyfi; düello kalibrasyonu yatay açıyı rakibe göre sıfırlar.
+        let cerceve: CMAttitudeReferenceFrame =
+            CMMotionManager.availableAttitudeReferenceFrames().contains(.xArbitraryCorrectedZVertical)
+            ? .xArbitraryCorrectedZVertical : .xArbitraryZVertical
+        hareket.startDeviceMotionUpdates(using: cerceve, to: .main) { [weak self] veri, _ in
             if let veri { self?.isle(veri) }
         }
     }
@@ -77,6 +84,11 @@ final class Kilic: ObservableObject {
         titresim.guncelle(Float(h))
         if abs(h - hiz) > 0.02 { hiz = h }
 
+        // Telefonun üst kenarı (+Y) = bıçak. Matris dünyadan cihaza çevirir; 2. satır cihaz Y'sinin dünyadaki hâli.
+        let m = veri.attitude.rotationMatrix
+        duello.hareket(yerelYon: V3(m.m21, m.m22, m.m23), hiz: h)
+        guard !duello.oyunda else { return }  // düelloda çarpışmayı hakem geometriden verir
+
         let a = veri.userAcceleration
         let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
         let dx = a.x - oncekiIvme.x, dy = a.y - oncekiIvme.y, dz = a.z - oncekiIvme.z
@@ -96,5 +108,17 @@ final class Kilic: ObservableObject {
         titresim.carp()
         parlama = 1
         withAnimation(.easeOut(duration: 0.3)) { parlama = 0 }
+    }
+
+    private func isabet(bana: Bool) {
+        guard acik else { return }
+        if bana {
+            ses.isabet()
+            titresim.isabet()
+            kirmizi = 1
+            withAnimation(.easeOut(duration: 0.6)) { kirmizi = 0 }
+        } else {
+            titresim.hafif()
+        }
     }
 }

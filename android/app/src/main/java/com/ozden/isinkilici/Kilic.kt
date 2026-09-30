@@ -29,6 +29,8 @@ class Kilic(baglam: Context) : SensorEventListener {
     var hiz by mutableFloatStateOf(0f); private set
     /** Her çarpışmada artar; ekran parlamayı buna bakarak oynatır. */
     var carpismaSayaci by mutableIntStateOf(0); private set
+    /** Her yenilen isabette artar; ekran kırmızı parlar. */
+    var isabetSayaci by mutableIntStateOf(0); private set
 
     // Ayar sabitleri: telefonda denerken buradan inceltilir (iOS ile aynı birimler).
     private val hizEsigi = 0.6f          // rad/s; altı "durgun"
@@ -40,12 +42,20 @@ class Kilic(baglam: Context) : SensorEventListener {
     private val algilayicilar = baglam.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val jiroskop = algilayicilar.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val ivmeOlcer = algilayicilar.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+    // Z dikey, yatay açı keyfi (pusulasız); düello kalibrasyonu yatay açıyı rakibe göre sıfırlar.
+    private val donme = algilayicilar.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+    private val matris = FloatArray(9)
+    private var sonHiz = 0f
     private val ses = SesMotoru()
     private val titresim = Titresim(baglam)
     private val onceki = FloatArray(3)
     private var sonCarpisma = 0L
 
-    val duello = Duello(baglam).also { it.carpismaGeldi = { carp(bildir = false) } }
+    val duello = Duello(baglam).also {
+        it.carpismaGeldi = { carp(bildir = false) }
+        it.isabetGeldi = { bana -> isabet(bana) }
+        it.kilicAc = { ac() }
+    }
 
     fun baslat() = ses.baslat()
 
@@ -63,7 +73,7 @@ class Kilic(baglam: Context) : SensorEventListener {
         ses.ac(true)
         titresim.atesle()
         titresim.ugultuCal(true)
-        listOfNotNull(jiroskop, ivmeOlcer).forEach { dinle(it) }
+        listOfNotNull(jiroskop, ivmeOlcer, donme).forEach { dinle(it) }
     }
 
     private fun dinle(algilayici: Sensor) {
@@ -91,9 +101,16 @@ class Kilic(baglam: Context) : SensorEventListener {
                 val h = ((w - hizEsigi) / hizAraligi).coerceIn(0f, 1f)
                 ses.hizAyarla(h)
                 titresim.guncelle(h)
+                sonHiz = h
                 if (abs(h - hiz) > 0.02f) hiz = h
             }
+            Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                // Matris cihazdan dünyaya çevirir; 2. sütun telefonun üst kenarının (bıçağın) dünyadaki yönü.
+                SensorManager.getRotationMatrixFromVector(matris, olay.values)
+                duello.hareket(matris[1].toDouble(), matris[4].toDouble(), matris[7].toDouble(), sonHiz)
+            }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
+                if (duello.oyunda) return  // düelloda çarpışmayı hakem geometriden verir
                 val ax = x / SensorManager.GRAVITY_EARTH
                 val ay = y / SensorManager.GRAVITY_EARTH
                 val az = z / SensorManager.GRAVITY_EARTH
@@ -118,5 +135,16 @@ class Kilic(baglam: Context) : SensorEventListener {
         ses.carp()
         titresim.carp()
         carpismaSayaci++
+    }
+
+    private fun isabet(bana: Boolean) {
+        if (!acik) return
+        if (bana) {
+            ses.isabet()
+            titresim.isabet()
+            isabetSayaci++
+        } else {
+            titresim.hafif()
+        }
     }
 }

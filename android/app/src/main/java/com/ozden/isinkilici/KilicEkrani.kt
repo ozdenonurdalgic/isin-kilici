@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ozden.isinkilici.duello.Evre
 import kotlin.math.sin
 
 @Composable
@@ -59,6 +60,12 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
         parlama.snapTo(1f)
         parlama.animateTo(0f, tween(300))
     }
+    val kirmizi = remember { Animatable(0f) }
+    LaunchedEffect(kilic.isabetSayaci) {
+        if (kilic.isabetSayaci == 0) return@LaunchedEffect
+        kirmizi.snapTo(1f)
+        kirmizi.animateTo(0f, tween(600))
+    }
     var zaman by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { while (true) withFrameNanos { zaman = it / 1e9f } }
 
@@ -74,6 +81,8 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
                     center = center, radius = size.height * 0.6f))
             }
         }
+
+        if (kirmizi.value > 0f) Box(Modifier.fillMaxSize().background(Color.Red.copy(alpha = 0.45f * kirmizi.value)))
 
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
@@ -110,18 +119,47 @@ fun KilicEkrani(kilic: Kilic, renk: KilicRengi, renkSec: (KilicRengi) -> Unit) {
 
 @Composable
 private fun DuelloCubugu(duello: com.ozden.isinkilici.duello.Duello) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            if (duello.aktif) "Düelloyu bitir" else "Düello",
-            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
-                .clickable { duello.degistir() }.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (duello.aktif && duello.bagli) {
+            when (val e = duello.evre) {
+                Evre.Bekliyor -> Dugme("Başla") { duello.basla() }
+                is Evre.Sayim -> {
+                    Text("${e.kalan}", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold)
+                    Text("Kılıcını rakibine doğrult", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                }
+                Evre.Oyun -> Canlar(duello)
+                is Evre.Bitti -> {
+                    Canlar(duello)
+                    Text(if (e.kazandim) "Kazandın!" else "Kaybettin", fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                        color = if (e.kazandim) Color.Green else Color.Red)
+                    Dugme("Rövanş") { duello.basla() }
+                }
+            }
+        }
+        if (duello.evre != Evre.Oyun) Dugme(if (duello.aktif) "Düelloyu bitir" else "Düello") { duello.degistir() }
         if (duello.aktif) {
             Text(duello.durumMetni, fontSize = 12.sp,
                 color = if (duello.bagli) Color.Green else Color.White.copy(alpha = 0.7f))
         }
+        if (duello.teshis.isNotEmpty()) Text(duello.teshis, fontSize = 11.sp, color = Color.White.copy(alpha = 0.5f))
     }
+}
+
+@Composable
+private fun Canlar(duello: com.ozden.isinkilici.duello.Duello) {
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Text("Sen " + "♥".repeat(duello.benimCan), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("Rakip " + "♥".repeat(duello.rakipCan), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun Dugme(baslik: String, eylem: () -> Unit) {
+    Text(
+        baslik, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+            .clickable(onClick = eylem).padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
 /** Parlama, ortası beyaz çekirdekli, dışa doğru sönen renkli katmanlarla çizilir (blur her cihazda yok). */

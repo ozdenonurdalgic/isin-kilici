@@ -23,8 +23,8 @@ Sonuçları:
 
 ## Sıra (güncel)
 1. ✅ Android tek başına kılıç.
-2. Wi-Fi bağlantısı + PING/PONG gecikme satırı + çarpışma aynalama.
-3. Poz akışı + kalibrasyon + açı modeli çarpışma/isabet, canlar.
+2. ✅ Wi-Fi bağlantısı + PING/PONG gecikme satırı + çarpışma aynalama.
+3. Poz akışı + kalibrasyon + açı modeli çarpışma/isabet, canlar. (Yazıldı, iki telefonla denenmedi.)
 4. Eşik ayarı iki telefonla; gerekirse AR.
 
 ---

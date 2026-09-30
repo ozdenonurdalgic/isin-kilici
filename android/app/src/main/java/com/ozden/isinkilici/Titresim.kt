@@ -62,6 +62,20 @@ class Titresim(baglam: Context) {
         sonGenlik = -1
     }
 
+    /** Darbe yiyen: ağır, uzun. */
+    fun isabet() {
+        val devam = ugultuCaliyor && genlikVar
+        cal(longArrayOf(450, 1000), intArrayOf(255, if (devam) ugultuGenligi(0f) else 0), tekrar = if (devam) 1 else -1)
+        sonGenlik = -1
+    }
+
+    /** Darbe vuran: kısa bir onay tıkı. */
+    fun hafif() {
+        val devam = ugultuCaliyor && genlikVar
+        cal(longArrayOf(25, 1000), intArrayOf(150, if (devam) ugultuGenligi(0f) else 0), tekrar = if (devam) 1 else -1)
+        sonGenlik = -1
+    }
+
     private fun cal(sureler: LongArray, genlikler: IntArray, tekrar: Int) {
         if (!titrestirici.hasVibrator()) return
         if (genlikVar) {
