@@ -66,11 +66,11 @@ final class Titresim {
         ], atTime: CHHapticTimeImmediate)
     }
 
-    /// Davul vuruşu: kısa, dolgun tık.
-    func vurus(_ siddet: Float) {
+    /// Davul vuruşu: kısa tık; keskinlik düşükse dolgun (düm), yüksekse çıtır (tek).
+    func vurus(_ siddet: Float, keskinlik: Float = 0.35) {
         cal([CHHapticEvent(eventType: .hapticTransient, parameters: [
             CHHapticEventParameter(parameterID: .hapticIntensity, value: siddet),
-            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.35),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: keskinlik),
         ], relativeTime: 0)], [])
     }
 

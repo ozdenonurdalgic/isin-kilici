@@ -12,22 +12,24 @@ struct IsinKiliciApp: App {
 }
 
 enum Mod: String, CaseIterable, Identifiable {
-    case kilic, asa, bas
+    case kilic, asa, bas, ney
     var id: Self { self }
     var ad: String {
         switch self {
         case .kilic: "Kılıç"
         case .asa: "Asa"
         case .bas: "Bas"
+        case .ney: "Ney"
         }
     }
 }
 
-/// Üstte mod seçici; kılıç, asa ve bas nesneleri mod değişince de yaşar (ses motorları bir kez kurulur).
+/// Üstte mod seçici; her modun nesnesi mod değişince de yaşar (ses motorları bir kez kurulur).
 struct AnaEkran: View {
     @StateObject private var kilic = Kilic()
     @StateObject private var asa = Asa()
     @StateObject private var bas = Bas()
+    @StateObject private var ney = Ney()
     @AppStorage("mod") private var mod: Mod = .kilic
 
     var body: some View {
@@ -36,13 +38,14 @@ struct AnaEkran: View {
             case .kilic: KilicEkrani(kilic: kilic)
             case .asa: AsaEkrani(asa: asa)
             case .bas: BasEkrani(bas: bas)
+            case .ney: NeyEkrani(ney: ney)
             }
             HStack(spacing: 0) {
                 ForEach(Mod.allCases) { m in
                     Button { mod = m } label: {
                         Text(m.ad)
                             .font(.subheadline.bold())
-                            .frame(width: 70)
+                            .frame(width: 64)
                             .padding(.vertical, 6)
                             .background(Capsule().fill(Color.white.opacity(mod == m ? 0.22 : 0)))
                             .foregroundStyle(.white.opacity(mod == m ? 1 : 0.55))
