@@ -34,12 +34,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ozden.isinkilici.asa.Asa
 import com.ozden.isinkilici.asa.AsaEkrani
+import com.ozden.isinkilici.bas.Bas
+import com.ozden.isinkilici.bas.BasEkrani
 
-enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa") }
+enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa"), BAS("Bas") }
 
 class AnaEtkinlik : ComponentActivity() {
     private lateinit var kilic: Kilic
     private lateinit var asa: Asa
+    private lateinit var bas: Bas
     private var mod by mutableStateOf(Mod.KILIC)
     private var onde = false
 
@@ -59,6 +62,7 @@ class AnaEtkinlik : ComponentActivity() {
         }
         kilic = Kilic(this)
         asa = Asa(this)
+        bas = Bas(this)
         val tercihler = getSharedPreferences("ayarlar", MODE_PRIVATE)
         mod = runCatching { Mod.valueOf(tercihler.getString("mod", "KILIC")!!) }.getOrDefault(Mod.KILIC)
         setContent {
@@ -75,6 +79,7 @@ class AnaEtkinlik : ComponentActivity() {
                         tercihler.edit().putString("renk", it.name).apply()
                     }
                     Mod.ASA -> AsaEkrani(asa)
+                    Mod.BAS -> BasEkrani(bas)
                 }
                 ModSecici(mod, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
                     .alpha(if (kilic.acik) 0.3f else 1f)) {
@@ -94,12 +99,14 @@ class AnaEtkinlik : ComponentActivity() {
             Mod.KILIC -> kilic.baslat()
             Mod.ASA -> if (mikrofonVar) asa.baslat(true)
                 else { asa.baslat(false); mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
+            Mod.BAS -> bas.baslat()
         }
     }
 
     private fun modBitir() = when (mod) {
         Mod.KILIC -> kilic.durdur()
         Mod.ASA -> asa.durdur()
+        Mod.BAS -> bas.durdur()
     }
 
     override fun onStart() {
@@ -108,7 +115,7 @@ class AnaEtkinlik : ComponentActivity() {
         modBaslat()
     }
 
-    // Uygulamadan çıkınca kılıç/asa kapanır ve ses motoru durur. onPause değil: izin penceresi de onPause
+    // Uygulamadan çıkınca kılıç/asa/bas kapanır ve ses motoru durur. onPause değil: izin penceresi de onPause
     // tetikler, düello orada kopmasın.
     override fun onStop() {
         super.onStop()

@@ -12,15 +12,22 @@ struct IsinKiliciApp: App {
 }
 
 enum Mod: String, CaseIterable, Identifiable {
-    case kilic, asa
+    case kilic, asa, bas
     var id: Self { self }
-    var ad: String { self == .kilic ? "Kılıç" : "Asa" }
+    var ad: String {
+        switch self {
+        case .kilic: "Kılıç"
+        case .asa: "Asa"
+        case .bas: "Bas"
+        }
+    }
 }
 
-/// Üstte mod seçici; kılıç ve asa nesneleri mod değişince de yaşar (ses motorları bir kez kurulur).
+/// Üstte mod seçici; kılıç, asa ve bas nesneleri mod değişince de yaşar (ses motorları bir kez kurulur).
 struct AnaEkran: View {
     @StateObject private var kilic = Kilic()
     @StateObject private var asa = Asa()
+    @StateObject private var bas = Bas()
     @AppStorage("mod") private var mod: Mod = .kilic
 
     var body: some View {
@@ -28,6 +35,7 @@ struct AnaEkran: View {
             switch mod {
             case .kilic: KilicEkrani(kilic: kilic)
             case .asa: AsaEkrani(asa: asa)
+            case .bas: BasEkrani(bas: bas)
             }
             HStack(spacing: 0) {
                 ForEach(Mod.allCases) { m in

@@ -56,6 +56,24 @@ final class Titresim {
         ], atTime: CHHapticTimeImmediate)
     }
 
+    /// Bas modu: uğultu titreşimini doğrudan sürer (wobble'la birlikte nabız gibi atar).
+    func ham(_ siddet: Float, keskinlik: Float) {
+        guard ugultuCaliyor, abs(siddet - sonSiddet) > 0.02 else { return }
+        sonSiddet = siddet
+        try? ugultu?.sendParameters([
+            CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: siddet, relativeTime: 0),
+            CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: keskinlik, relativeTime: 0),
+        ], atTime: CHHapticTimeImmediate)
+    }
+
+    /// Davul vuruşu: kısa, dolgun tık.
+    func vurus(_ siddet: Float) {
+        cal([CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: siddet),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.35),
+        ], relativeTime: 0)], [])
+    }
+
     func atesle() { rampa(bas: 0.2, son: 1, sure: 0.35) }
     func sondur() { rampa(bas: 0.8, son: 0, sure: 0.45) }
 

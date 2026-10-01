@@ -76,7 +76,44 @@ class Titresim(baglam: Context) {
         sonGenlik = -1
     }
 
-    /** Asa, Protego: yumuşak açılan, sönen kalkan titreşimi. */
+    private var dalgaPeriyot = -1L
+    private var dalgaTepe = -1
+
+    /**
+     * Bas modu: wobble'la aynı hızda atan titreşim. Çalan dalganın gücü değiştirilemediği için bir LFO devri
+     * (sönen 4 basamak) tekrarlı çalınır; periyot ya da güç belirgin değişince yeniden kurulur.
+     */
+    fun dalga(periyotMs: Long, tepe: Float) {
+        if (!titrestirici.hasVibrator()) return
+        val g = genlik(tepe)
+        if (tepe < 0.05f) {
+            if (dalgaTepe != 0) { titrestirici.cancel(); dalgaTepe = 0 }
+            return
+        }
+        val simdi = SystemClock.uptimeMillis()
+        val degisti = abs(periyotMs - dalgaPeriyot) > dalgaPeriyot / 10 || abs(g - dalgaTepe) > 30
+        if (!degisti || simdi - sonGonderim < 120) return
+        dalgaPeriyot = periyotMs; dalgaTepe = g; sonGonderim = simdi
+        val parca = (periyotMs / 4).coerceAtLeast(10)
+        if (genlikVar) {
+            titrestirici.vibrate(VibrationEffect.createWaveform(
+                longArrayOf(parca, parca, parca, parca),
+                intArrayOf(g, (g * 0.55f).roundToInt().coerceAtLeast(1), (g * 0.25f).roundToInt().coerceAtLeast(1), 0), 0))
+        } else {
+            titrestirici.vibrate(VibrationEffect.createWaveform(longArrayOf(0, parca * 2, parca * 2), 1))
+        }
+    }
+
+    /** Davul vuruşu: kısa tık; ardından dalga yeniden kurulsun. */
+    fun vurus(siddet: Float) {
+        cal(longArrayOf(30), intArrayOf(genlik(siddet)), tekrar = -1)
+        dalgaYenile()
+    }
+
+    /** Araya giren tek seferlik titreşimden sonra çağrılır: dalga bir sonraki güncellemede yeniden başlar. */
+    fun dalgaYenile() { dalgaPeriyot = -1; dalgaTepe = -1; sonGonderim = SystemClock.uptimeMillis() }
+
+    /** Asa, Protego:yumuşak açılan, sönen kalkan titreşimi. */
     fun kalkan() {
         val adimlar = 8
         cal(LongArray(adimlar) { 100L }, IntArray(adimlar) { genlik(0.9f * (adimlar - it) / adimlar) }, tekrar = -1)

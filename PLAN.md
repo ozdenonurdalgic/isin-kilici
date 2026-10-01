@@ -41,6 +41,16 @@ Dosyalar: `IsinKilici/Asa/`, `android/.../asa/` (Buyu, BuyuDinleyici, Asa, AsaSe
 4. Büyücü düellosu: `BUYU(tür)` paketi, asa yönü rakibe ~15° içindeyse isabet, Protego engeller,
    Stupefy −1 can, Expelliarmus rakibi 3 s büyüsüz bırakır.
 
+## Bas modu (wobble / riddim) — 2026-10-01
+Örnek: Instagram reels (fletchmusicc) — 32 Hz alt bas + 65 Hz harmonik bas, süzgeç ~11 Hz'de açılıp kapanıyor.
+Serbest çalış: savurma hızı = ses + wobble hızı/derinliği, eğim = süzgeç parlaklığı, bilek çevirme = nota
+(C minör pentatonik: C D# F G A#), sert vuruş = drop. Davul döngüsü (150 BPM yarım tempo) aç/kapa;
+davul açıkken wobble tempoya oturur (1/4, 1/8, 1/8T, 1/16). Titreşim wobble'la ve kick/snare'le atar.
+Dosyalar: `IsinKilici/Bas/`, `android/.../bas/` (BasSesi, Bas, BasEkrani).
+1. ◐ iOS + Android yazıldı, ikisi de derlendi; sentez Mac'te çevrimdışı denendi (NaN yok, spektrum örneğe benziyor).
+   Telefonlarda denenmedi: iPhone'da ücretsiz hesap 3 uygulama sınırı dolu, Android USB'de değildi.
+2. Telefonda ayar: eşikler, nota çevirme açısı, titreşim gücü, ses tınısı (gerekirse kullanıcıdan örnek dosya).
+
 ---
 Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.
 
