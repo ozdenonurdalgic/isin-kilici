@@ -107,7 +107,7 @@ class Ney(baglam: Context) : SensorEventListener {
     private fun titresimGuncelle() {
         if (ses.usulDum != sonDum) { sonDum = ses.usulDum; titresim.vurus(0.7f, sure = 50); halkaEkle(0f, 0f, true); return }
         if (ses.usulTek != sonTek) { sonTek = ses.usulTek; titresim.vurus(0.3f, sure = 15); halkaEkle(0.75f, -0.3f, false); return }
-        titresim.surekli(nefes.deger * 0.32f * (0.85f + 0.15f * ses.titremeSimdi))
+        titresim.surekli(minOf(1f, nefes.deger * 0.75f * (0.8f + 0.2f * ses.titremeSimdi)))
     }
 
     override fun onAccuracyChanged(algilayici: Sensor?, dogruluk: Int) {}

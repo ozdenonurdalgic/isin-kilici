@@ -39,6 +39,7 @@ class Org(baglam: Context) : SensorEventListener {
     /** Eğim → akor: akor başına ≈16°; akorlar yavaş değişsin diye bekleme daha uzun. */
     private val egim = EgimSecici(OrgAkoru.HEPSI.size, beklemeMs = 200)
     private var sonTik = 0
+    private var sonArpej = 0
     private var acik = false
 
     init {
@@ -95,7 +96,7 @@ class Org(baglam: Context) : SensorEventListener {
         }
     }
 
-    /** Titreşim: kabarmayla güçlenen derin akış; tiklerde çıtır tık. */
+    /** Titreşim: kabarmayla güçlenen derin akış; arpej notalarında hafif, tiklerde çıtır tık. */
     private fun titresimGuncelle() {
         if (ses.tikSayaci != sonTik) {
             sonTik = ses.tikSayaci
@@ -103,7 +104,11 @@ class Org(baglam: Context) : SensorEventListener {
             tikZamani = SystemClock.uptimeMillis()
             return
         }
-        titresim.surekli(ses.gucSimdi * 0.4f)
+        if (ses.arpejSayaci != sonArpej) {
+            sonArpej = ses.arpejSayaci
+            if (ses.gucSimdi > 0.05f) { titresim.vurus(0.25f + 0.45f * ses.gucSimdi, sure = 12); return }
+        }
+        titresim.surekli(minOf(1f, ses.gucSimdi * 0.8f))
     }
 
     override fun onAccuracyChanged(algilayici: Sensor?, dogruluk: Int) {}

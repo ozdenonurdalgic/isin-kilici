@@ -21,7 +21,7 @@ final class Org: ObservableObject {
     private let titresim = Titresim()
     /// Eğim → akor: akor başına ≈16°; akorlar yavaş değişsin diye bekleme daha uzun.
     private var egim = EgimSecici(sayi: OrgAkoru.hepsi.count, bekleme: 0.2)
-    private var sonTik = 0
+    private var sonTik = 0, sonArpej = 0
     private var acik = false
 
     init() {
@@ -71,8 +71,12 @@ final class Org: ObservableObject {
             akorZamani = Date()
             if ses.gucSimdi > 0.05 { titresim.vurus(0.5, keskinlik: 0.05) }
         }
-        // Titreşim: pes pedal gibi derin, kabarmayla güçlenen uğultu; tiklerde çıtır tık.
-        titresim.ham(ses.gucSimdi * 0.4, keskinlik: 0.02)
+        // Titreşim: pes pedal gibi derin, kabarmayla güçlenen uğultu; arpej notalarında hafif, tiklerde çıtır tık.
+        titresim.ham(min(1, ses.gucSimdi * 0.8), keskinlik: 0.15)
+        if ses.arpejSayaci != sonArpej {
+            sonArpej = ses.arpejSayaci
+            if ses.gucSimdi > 0.05 { titresim.vurus(0.25 + 0.45 * ses.gucSimdi, keskinlik: 0.5) }
+        }
         if ses.tikSayaci != sonTik {
             sonTik = ses.tikSayaci
             titresim.vurus(0.45, keskinlik: 0.9)

@@ -93,8 +93,8 @@ final class Ney: ObservableObject {
         }
 
         // Titreşim: nefesle birlikte, vibratoyla hafifçe dalgalanan yumuşak akış.
-        let siddet = Float(n) * 0.32 * (0.85 + 0.15 * ses.titremeSimdi)
-        titresim.ham(siddet, keskinlik: 0.05)
+        let siddet = min(1, Float(n) * 0.75 * (0.8 + 0.2 * ses.titremeSimdi))
+        titresim.ham(siddet, keskinlik: 0.25)
         if ses.usulDum != sonDum {
             sonDum = ses.usulDum
             titresim.vurus(0.7, keskinlik: 0.1)

@@ -118,15 +118,19 @@ class Titresim(baglam: Context) {
 
     private var surekliGenlik = -1
 
-    /** Ney modu: nefesle birlikte akan yumuşak, sürekli titreşim (güç değişince yeniden başlatılır). */
+    /** Ney/org: nefesle birlikte akan sürekli titreşim (güç değişince yeniden başlatılır; güç ayarı yoksa nabız). */
     fun surekli(siddet: Float) {
-        if (!genlikVar || !titrestirici.hasVibrator()) return
+        if (!titrestirici.hasVibrator()) return
         val g = if (siddet < 0.03f) 0 else genlik(siddet)
         val simdi = SystemClock.uptimeMillis()
         if (abs(g - surekliGenlik) < 12 || simdi - sonGonderim < 60) return
         surekliGenlik = g; sonGonderim = simdi
-        if (g == 0) titrestirici.cancel()
-        else titrestirici.vibrate(VibrationEffect.createWaveform(longArrayOf(1000), intArrayOf(g), 0))
+        when {
+            g == 0 -> titrestirici.cancel()
+            genlikVar -> titrestirici.vibrate(VibrationEffect.createWaveform(longArrayOf(1000), intArrayOf(g), 0))
+            // Güç ayarı olmayan motor: güç arttıkça sıklaşan nabız.
+            else -> titrestirici.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 25, (140 - g / 2).toLong()), 1))
+        }
     }
 
     /** Asa, Protego:yumuşak açılan, sönen kalkan titreşimi. */

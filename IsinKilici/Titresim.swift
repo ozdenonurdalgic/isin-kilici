@@ -6,6 +6,8 @@ final class Titresim {
     private var ugultu: CHHapticAdvancedPatternPlayer?
     private var ugultuCaliyor = false
     private var sonSiddet: Float = -1
+    /// Sistem motoru durdurdu mu (arka plan, ses oturumu değişimi, başka modun motoru). Bir sonraki çalışta yeniden kurulur.
+    private var durdu = false
 
     func baslat() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics,
@@ -18,6 +20,9 @@ final class Titresim {
             self.ugultuHazirla()
             if self.ugultuCaliyor { try? self.ugultu?.start(atTime: CHHapticTimeImmediate) }
         }
+        // Arka plana geçince ya da ses oturumu değişince sistem motoru durdurur; eskiden bu yakalanmıyordu,
+        // mod değişip geri gelince titreşim hiç dönmüyordu.
+        m.stoppedHandler = { [weak self] _ in DispatchQueue.main.async { self?.durdu = true } }
         try? m.start()
         motor = m
         ugultuHazirla()
@@ -35,9 +40,26 @@ final class Titresim {
         sonSiddet = -1
     }
 
+    /// Motor durdurulduysa yeniden başlatır, uğultu oynatıcısını yeniden kurar.
+    private func canlandir() {
+        guard let motor, durdu else { return }
+        guard (try? motor.start()) != nil else { return }
+        durdu = false
+        ugultuHazirla()
+        if ugultuCaliyor { try? ugultu?.start(atTime: CHHapticTimeImmediate) }
+    }
+
+    /// Parametre gönderilemediyse motor durmuştur: işaretle, bir sonraki çağrıda canlansın.
+    private func gonder(_ parametreler: [CHHapticDynamicParameter]) {
+        canlandir()
+        do { try ugultu?.sendParameters(parametreler, atTime: CHHapticTimeImmediate) } catch { durdu = true }
+    }
+
     func ugultuCal(_ ac: Bool) {
         ugultuCaliyor = ac
         if ac {
+            durdu = true  // her açılışta motoru ve oynatıcıyı tazele (mod geçişi, arka plandan dönüş)
+            canlandir()
             guncelle(0)
             try? ugultu?.start(atTime: CHHapticTimeImmediate)
         } else {
@@ -50,20 +72,20 @@ final class Titresim {
         let siddet = 0.12 + 0.88 * hiz
         guard ugultuCaliyor, abs(siddet - sonSiddet) > 0.02 else { return }
         sonSiddet = siddet
-        try? ugultu?.sendParameters([
+        gonder([
             CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: siddet, relativeTime: 0),
             CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: 0.5 * hiz, relativeTime: 0),
-        ], atTime: CHHapticTimeImmediate)
+        ])
     }
 
     /// Bas modu: uğultu titreşimini doğrudan sürer (wobble'la birlikte nabız gibi atar).
     func ham(_ siddet: Float, keskinlik: Float) {
         guard ugultuCaliyor, abs(siddet - sonSiddet) > 0.02 else { return }
         sonSiddet = siddet
-        try? ugultu?.sendParameters([
+        gonder([
             CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: siddet, relativeTime: 0),
             CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: keskinlik, relativeTime: 0),
-        ], atTime: CHHapticTimeImmediate)
+        ])
     }
 
     /// Davul vuruşu: kısa tık; keskinlik düşükse dolgun (düm), yüksekse çıtır (tek).
@@ -130,9 +152,10 @@ final class Titresim {
     }
 
     private func cal(_ olaylar: [CHHapticEvent], _ egriler: [CHHapticParameterCurve]) {
+        canlandir()
         guard let motor,
               let desen = try? CHHapticPattern(events: olaylar, parameterCurves: egriler),
-              let oynatici = try? motor.makePlayer(with: desen) else { return }
-        try? oynatici.start(atTime: CHHapticTimeImmediate)
+              let oynatici = try? motor.makePlayer(with: desen) else { durdu = true; return }
+        do { try oynatici.start(atTime: CHHapticTimeImmediate) } catch { durdu = true }
     }
 }
