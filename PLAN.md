@@ -57,7 +57,9 @@ perdeler arası kayış + tutuldukça derinleşen vibrato + nefes gürültüsü 
 usûl döngüsü Sofyan/Düyek/Semâî (66 BPM). Titreşim nefesle yumuşak akar, vuruşta düm/tek tıkı.
 Dosyalar: `IsinKilici/Ney/`, `android/.../ney/` (NeySesi, Ney, NeyEkrani).
 1. ◐ iOS kuruldu, Android derlendi (kurulmadı); telefonda ayar bekliyor (nefes eşiği, perde eğim aralığı, ses tınısı).
-2. Ney sesi fiziksel model (STK Flute türü) oldu; Mac'te 96 perde ölçümü doğru.
+2. Ney sesi önce fiziksel model oldu, sonra gerçek kayda geçti: Freesound CC0 "ney-01.wav" (avnonsen, 440816)
+   önizlemesinden 1,65 s döngü (`IsinKilici/Sesler/`, Android `res/raw/`), taban 620,4 Hz; ahenk Rast Sol4, Uşşak/Hicaz La4.
+   Mac'te 72 perde ölçümü doğru. Daha iyi kalite için özgün WAV (Freesound girişi gerekir) indirilebilir.
 3. ◐ Yalnız iOS: nefes kaynağı seçici Üfle | Bas | Salla. Üfle = mikrofonun 200 Hz altı seviyesi (-52…-22 dB),
    Bas = dokunulan yerden yukarı kaydırma (0…220 pt, her dokunuş sıfırdan), Salla = eski davranış. Ekranda seviye çubuğu + ham değer.
    Kuruldu, eşikler denenmedi. Android'de hâlâ yalnız salla + basılı tut.

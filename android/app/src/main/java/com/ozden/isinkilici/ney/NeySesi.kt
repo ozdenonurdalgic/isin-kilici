@@ -1,5 +1,9 @@
 package com.ozden.isinkilici.ney
 
+import android.content.Context
+import com.ozden.isinkilici.R
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -21,11 +25,11 @@ class Makam(val ad: String, val karar: Float, val komalar: List<Int>, val perdel
 
     companion object {
         val HEPSI = listOf(
-            Makam("Rast", 293.66f, listOf(0, 9, 17, 22, 31, 40, 48, 53),
+            Makam("Rast", 392.0f, listOf(0, 9, 17, 22, 31, 40, 48, 53),
                 listOf("Rast", "Dügâh", "Segâh", "Çârgâh", "Nevâ", "Hüseynî", "Eviç", "Gerdâniye")),
-            Makam("Uşşak", 329.63f, listOf(0, 8, 13, 22, 31, 35, 44, 53),
+            Makam("Uşşak", 440.0f, listOf(0, 8, 13, 22, 31, 35, 44, 53),
                 listOf("Dügâh", "Segâh", "Çârgâh", "Nevâ", "Hüseynî", "Acem", "Gerdâniye", "Muhayyer")),
-            Makam("Hicaz", 329.63f, listOf(0, 5, 17, 22, 31, 39, 44, 53),
+            Makam("Hicaz", 440.0f, listOf(0, 5, 17, 22, 31, 39, 44, 53),
                 listOf("Dügâh", "Dik Kürdî", "Nîm Hicâz", "Nevâ", "Hüseynî", "Eviç", "Gerdâniye", "Muhayyer")),
         )
     }
@@ -42,8 +46,11 @@ class Usul(val ad: String, val adimSayisi: Int, val dum: Set<Int>, val tek: Map<
     }
 }
 
-/** Ney (nefesli, perdeler arası kayan, titreşimli) + bendir + yankı; dosyasız, anlık sentez. iOS NeySesi.swift'in eşi. */
-class NeySesi {
+/**
+ * Ney (gerçek ney kaydından döngü, perdeye göre kaydırılır) + bendir + yankı. iOS NeySesi.swift'in eşi.
+ * Ahenk: Rast Sol4, Uşşak/Hicaz La4 — kaydı (≈620 Hz) dizinin ortasında tutar, kaydırma ±8 yarım sesi geçmez.
+ */
+class NeySesi(baglam: Context) {
     companion object {
         const val TEMPO = 66.0  // usûl temposu (dörtlük/dk); sekizlik adımlar bunun iki katı
 
@@ -73,7 +80,7 @@ class NeySesi {
     // Yalnız ses iş parçacığının durumu
     private var f = 293.66f; private var sonHedef = 293.66f; private var genlik = 0f; private var tutma = 0f
     private var vibFaz = 0f; private var uflemeZ = 0f
-    private val boru = NeyBorusu(); private val tekSuz = Suzgec(); private val zilSuz = Suzgec()
+    private val neyOrnek = NeyOrnegi(baglam); private val tekSuz = Suzgec(); private val zilSuz = Suzgec()
     private var hava = 0f
     private var sonDum = 0; private var sonTek = 0
     private var dumZ = 0f; private var dumP = 0f; private var dumFaz = 0f; private var dumSuz = 0f; private var dumA = 1f
@@ -151,15 +158,15 @@ class NeySesi {
             tutma = min(tutma + dt, 3f)
             uflemeZ *= uflemeS
 
-            // Vibrato: nota tutuldukça yavaşça derinleşir (en çok ±14 sent).
+            // Vibrato: kaydın kendi titreşimine ek, nota tutuldukça yavaşça derinleşir (en çok ±7 sent).
             vibFaz += 5.2f * dt; vibFaz -= floor(vibFaz)
-            val vibDerinlik = 0.008f * ((tutma - 0.5f) / 1.2f).coerceIn(0f, 1f) * (0.5f + 0.5f * genlik)
+            val vibDerinlik = 0.004f * ((tutma - 0.5f) / 1.2f).coerceIn(0f, 1f) * (0.5f + 0.5f * genlik)
             val fAn = f * (1f + vibDerinlik * sin(ikiPi * vibFaz))
 
-            // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
+            // Ney kaydı: perdeye göre kaydırılır; az nefeste koyu, nefes arttıkça parlak.
             val gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.1f * boru.isle(fAn, genlik, gr, sr.toFloat()) * yumusakSes(genlik)
+            var neySesi = 1.2f * neyOrnek.isle(fAn, genlik, sr.toFloat()) * yumusakSes(genlik)
             neySesi += 0.04f * hava * genlik + 0.25f * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -197,40 +204,46 @@ class NeySesi {
 }
 
 /**
- * Ney borusu: STK Flute türü dalga kılavuzu (Cook). Nefes basıncı ağızlıktaki jet gecikmesinden geçip
- * x·(x²−1) doğrusalsızlığına çarpar, boru gecikmesinde gidip gelir; perdeyi boru uzunluğu belirler.
- * Boru gecikmesi sr / (f·⅔) + 0,8: model ³⁄₂ oranında tiz çalar; +0,8 örnek ölçülerek bulundu (±10 sent).
- * iOS NeyBorusu'nun eşi.
+ * Ney kaydı (res/raw/ney_dongu.wav, CC0 — IsinKilici/Sesler/LISANS.md): kesintisiz döngü, perdeye göre
+ * hızlandırılıp yavaşlatılarak çalınır. Pes perdeler daha büyük bir ney gibi koyulaşır. iOS NeyOrnegi'nin eşi.
  */
-class NeyBorusu {
-    private val boru = FloatArray(2048)
-    private val jet = FloatArray(2048)
-    private var yaz = 0
-    private var suz = 0f; private var dcX = 0f; private var dcY = 0f
-
-    private fun oku(hat: FloatArray, gecikme: Float): Float {
-        var r = yaz - gecikme
-        if (r < 0) r += hat.size
-        val i = r.toInt(); val k = r - i
-        return hat[i and 2047] * (1 - k) + hat[(i + 1) and 2047] * k
+class NeyOrnegi(baglam: Context) {
+    companion object {
+        const val TABAN_HZ = 620.4f      // döngünün ölçülen perdesi
+        const val ORNEK_SIKLIK = 44100f
     }
 
-    fun isle(f: Float, nefes: Float, gurultu: Float, sr: Float): Float {
-        val gecikme = min(sr / (f * 0.66666f) + 0.8f, 2000f)
-        val kutup = 0.7f - 0.1f * 22050f / sr
-        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü).
-        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini yumusakSes ayarlar.
-        var basinc = (0.95f + 0.17f * nefes) * min(nefes * 25, 1f)
-        basinc += basinc * 0.3f * gurultu                         // nefes türbülansı
-        val boruCikis = oku(boru, gecikme)
-        suz = (1 - kutup) * -boruCikis + kutup * suz              // borudaki kayıp (alçak geçiren)
-        dcY = suz - dcX + 0.995f * dcY; dcX = suz                 // DC engelleyici
-        jet[yaz] = basinc - 0.5f * dcY
-        val fark = oku(jet, gecikme * 0.32f - 1)
-        val j = (fark * (fark * fark - 1)).coerceIn(-1f, 1f)
-        boru[yaz] = j + 0.5f * dcY
-        yaz = (yaz + 1) and 2047
-        return 0.3f * boruCikis
+    private val ornek: FloatArray = runCatching { wavOku(baglam.resources.openRawResource(R.raw.ney_dongu).readBytes()) }
+        .getOrDefault(FloatArray(0))
+    private var konum = 0.0
+    private var parlak = 0f
+
+    /** 16 bit tek kanallı PCM WAV'ın "data" bölümü. */
+    private fun wavOku(b: ByteArray): FloatArray {
+        val t = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        var i = 12
+        while (i + 8 <= b.size) {
+            val ad = String(b, i, 4, Charsets.US_ASCII)
+            val boy = t.getInt(i + 4)
+            if (ad == "data") return FloatArray(minOf(boy, b.size - i - 8) / 2) { t.getShort(i + 8 + it * 2) / 32768f }
+            i += 8 + boy + (boy and 1)
+        }
+        return FloatArray(0)
+    }
+
+    fun isle(f: Float, nefes: Float, sr: Float): Float {
+        val n = ornek.size
+        if (n <= 4) return 0f
+        konum += (f / TABAN_HZ * ORNEK_SIKLIK / sr).toDouble()
+        if (konum >= n) konum -= n
+        // Kübik (Catmull-Rom) ara değer
+        val i = konum.toInt(); val t = (konum - i).toFloat()
+        val y0 = ornek[(i + n - 1) % n]; val y1 = ornek[i]; val y2 = ornek[(i + 1) % n]; val y3 = ornek[(i + 2) % n]
+        val y = y1 + 0.5f * t * (y2 - y0 + t * (2 * y0 - 5 * y1 + 4 * y2 - y3 + t * (3 * (y1 - y2) + y3 - y0)))
+        // Az nefeste koyu: tek kutuplu alçak geçiren 1,2 kHz → 10 kHz.
+        val k = 1f - exp(-2f * PI.toFloat() * (1200f + 8800f * nefes) / sr)
+        parlak += (y - parlak) * k
+        return parlak
     }
 }
 

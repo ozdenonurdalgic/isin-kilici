@@ -10,11 +10,11 @@ struct Makam {
     func hz(_ sira: Int) -> Float { karar * pow(2, Float(komalar[sira]) / 53) }
 
     static let hepsi: [Makam] = [
-        Makam(ad: "Rast", karar: 293.66, komalar: [0, 9, 17, 22, 31, 40, 48, 53],
+        Makam(ad: "Rast", karar: 392.0, komalar: [0, 9, 17, 22, 31, 40, 48, 53],
               perdeler: ["Rast", "Dügâh", "Segâh", "Çârgâh", "Nevâ", "Hüseynî", "Eviç", "Gerdâniye"]),
-        Makam(ad: "Uşşak", karar: 329.63, komalar: [0, 8, 13, 22, 31, 35, 44, 53],
+        Makam(ad: "Uşşak", karar: 440.0, komalar: [0, 8, 13, 22, 31, 35, 44, 53],
               perdeler: ["Dügâh", "Segâh", "Çârgâh", "Nevâ", "Hüseynî", "Acem", "Gerdâniye", "Muhayyer"]),
-        Makam(ad: "Hicaz", karar: 329.63, komalar: [0, 5, 17, 22, 31, 39, 44, 53],
+        Makam(ad: "Hicaz", karar: 440.0, komalar: [0, 5, 17, 22, 31, 39, 44, 53],
               perdeler: ["Dügâh", "Dik Kürdî", "Nîm Hicâz", "Nevâ", "Hüseynî", "Eviç", "Gerdâniye", "Muhayyer"]),
     ]
 }
@@ -33,7 +33,8 @@ struct Usul {
     ]
 }
 
-/// Ney (nefesli, perdeler arası kayan, titreşimli) + bendir + yankı; dosyasız, anlık sentez.
+/// Ney (gerçek ney kaydından döngü, perdeye göre kaydırılır) + bendir + yankı.
+/// Ahenk: Rast Sol4, Uşşak/Hicaz La4 — kaydı (≈620 Hz) dizinin ortasında tutar, kaydırma ±8 yarım sesi geçmez.
 final class NeySesi {
     static let tempo: Double = 66   // usûl temposu (dörtlük/dk); sekizlik adımlar bunun iki katı
 
@@ -56,7 +57,7 @@ final class NeySesi {
     // Yalnız ses iş parçacığının durumu
     private var f: Float = 293.66, sonHedef: Float = 293.66, genlik: Float = 0, tutma: Float = 0
     private var vibFaz: Float = 0, uflemeZ: Float = 0
-    private var boru = NeyBorusu(), tekSuz = Suzgec(), zilSuz = Suzgec(), hava: Float = 0
+    private var neyOrnek = NeyOrnegi(), tekSuz = Suzgec(), zilSuz = Suzgec(), hava: Float = 0
     private var sonDum = 0, sonTek = 0
     private var dumZ: Float = 0, dumP: Float = 0, dumFaz: Float = 0, dumSuz: Float = 0, dumA: Float = 1
     private var tekZ: Float = 0, tekFaz: Float = 0, tekA: Float = 1, zilZ: Float = 0
@@ -122,15 +123,15 @@ final class NeySesi {
             tutma = min(tutma + dt, 3)
             uflemeZ *= uflemeS
 
-            // Vibrato: nota tutuldukça yavaşça derinleşir (en çok ±14 sent).
+            // Vibrato: kaydın kendi titreşimine ek, nota tutuldukça yavaşça derinleşir (en çok ±7 sent).
             vibFaz += 5.2 * dt; vibFaz -= floor(vibFaz)
-            let vibDerinlik = 0.008 * min(max((tutma - 0.5) / 1.2, 0), 1) * (0.5 + 0.5 * genlik)
+            let vibDerinlik = 0.004 * min(max((tutma - 0.5) / 1.2, 0), 1) * (0.5 + 0.5 * genlik)
             let fAn = f * (1 + vibDerinlik * sin(ikiPi * vibFaz))
 
-            // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
+            // Ney kaydı: perdeye göre kaydırılır; az nefeste koyu, nefes arttıkça parlak.
             let gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * ustelSes(genlik)
+            var neySesi = 1.2 * neyOrnek.isle(f: fAn, nefes: genlik, sr: sr) * ustelSes(genlik)
             neySesi += 0.04 * hava * genlik + 0.25 * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -167,36 +168,35 @@ final class NeySesi {
     }
 }
 
-/// Ney borusu: STK Flute türü dalga kılavuzu (Cook). Nefes basıncı ağızlıktaki jet gecikmesinden geçip
-/// x·(x²−1) doğrusalsızlığına çarpar, boru gecikmesinde gidip gelir; perdeyi boru uzunluğu belirler.
-/// Boru gecikmesi sr / (f·⅔) + 0,8: model ³⁄₂ oranında tiz çalar; +0,8 örnek ölçülerek bulundu (±10 sent).
-struct NeyBorusu {
-    private var boru = [Float](repeating: 0, count: 2048), jet = [Float](repeating: 0, count: 2048)
-    private var yaz = 0
-    private var suz: Float = 0, dcX: Float = 0, dcY: Float = 0
+/// Ney kaydı (Sesler/ney-dongu.wav, CC0 — LISANS.md): kesintisiz döngü, perdeye göre hızlandırılıp yavaşlatılarak çalınır.
+/// Pes perdeler daha büyük bir ney gibi koyulaşır (gerçek neyde de öyle).
+struct NeyOrnegi {
+    static let tabanHz: Float = 620.4      // döngünün ölçülen perdesi
+    static let ornekSiklik: Float = 44100
+    private static let veri: [Float] = {
+        guard let url = Bundle.main.url(forResource: "ney-dongu", withExtension: "wav"),
+              let f = try? AVAudioFile(forReading: url),
+              let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
+              (try? f.read(into: b)) != nil, let k = b.floatChannelData?[0] else { return [] }
+        return Array(UnsafeBufferPointer(start: k, count: Int(b.frameLength)))
+    }()
 
-    private func oku(_ hat: [Float], _ gecikme: Float) -> Float {
-        var r = Float(yaz) - gecikme
-        if r < 0 { r += Float(hat.count) }
-        let i = Int(r), k = r - Float(i)
-        return hat[i & 2047] * (1 - k) + hat[(i + 1) & 2047] * k
-    }
+    private let ornek = NeyOrnegi.veri
+    private var konum: Double = 0
+    private var parlak: Float = 0
 
-    mutating func isle(f: Float, nefes: Float, gurultu: Float, sr: Float) -> Float {
-        let gecikme = min(sr / (f * 0.66666) + 0.8, 2000)
-        let kutup = 0.7 - 0.1 * 22050 / sr
-        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü).
-        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini ustelSes ayarlar.
-        var basinc = (0.95 + 0.17 * nefes) * min(nefes * 25, 1)
-        basinc += basinc * 0.3 * gurultu                         // nefes türbülansı
-        let boruCikis = oku(boru, gecikme)
-        suz = (1 - kutup) * -boruCikis + kutup * suz              // borudaki kayıp (alçak geçiren)
-        dcY = suz - dcX + 0.995 * dcY; dcX = suz                  // DC engelleyici
-        jet[yaz] = basinc - 0.5 * dcY
-        let fark = oku(jet, gecikme * 0.32 - 1)
-        let j = min(max(fark * (fark * fark - 1), -1), 1)
-        boru[yaz] = j + 0.5 * dcY
-        yaz = (yaz + 1) & 2047
-        return 0.3 * boruCikis
+    mutating func isle(f: Float, nefes: Float, sr: Float) -> Float {
+        let n = ornek.count
+        guard n > 4 else { return 0 }
+        konum += Double(f / Self.tabanHz * Self.ornekSiklik / sr)
+        if konum >= Double(n) { konum -= Double(n) }
+        // Kübik (Catmull-Rom) ara değer
+        let i = Int(konum), t = Float(konum - Double(i))
+        let y0 = ornek[(i + n - 1) % n], y1 = ornek[i], y2 = ornek[(i + 1) % n], y3 = ornek[(i + 2) % n]
+        let y = y1 + 0.5 * t * (y2 - y0 + t * (2 * y0 - 5 * y1 + 4 * y2 - y3 + t * (3 * (y1 - y2) + y3 - y0)))
+        // Az nefeste koyu: tek kutuplu alçak geçiren 1,2 kHz → 10 kHz.
+        let k = 1 - exp(-2 * Float.pi * (1200 + 8800 * nefes) / sr)
+        parlak += (y - parlak) * k
+        return parlak
     }
 }

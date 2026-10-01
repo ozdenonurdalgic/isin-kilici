@@ -38,7 +38,7 @@ class Ney(baglam: Context) : SensorEventListener {
     private val perdeTutma = 0.35f       // perde sınırında pay (perde genişliği oranı, ≈4°)
     private val perdeBekleme = 120L      // ms; yeni perde bu kadar sabit kalınca geçilir
 
-    val ses = NeySesi()
+    val ses = NeySesi(baglam)
     private val algilayicilar = baglam.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val jiroskop = algilayicilar.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val yercekimi = algilayicilar.getDefaultSensor(Sensor.TYPE_GRAVITY)
