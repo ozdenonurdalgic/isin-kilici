@@ -1,12 +1,15 @@
 package com.ozden.isinkilici.ney
 
 import android.content.Context
-import com.ozden.isinkilici.R
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import com.ozden.isinkilici.R
+import com.ozden.isinkilici.ortak.Suzgec
+import com.ozden.isinkilici.ortak.Yanki
+import com.ozden.isinkilici.ortak.ustelSes
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -53,9 +56,6 @@ class Usul(val ad: String, val adimSayisi: Int, val dum: Set<Int>, val tek: Map<
 class NeySesi(baglam: Context) {
     companion object {
         const val TEMPO = 66.0  // usûl temposu (dörtlük/dk); sekizlik adımlar bunun iki katı
-
-        /** Nefesten ses yüksekliği: sıfırdan başlar, 30 dB'lik üstel eğri (kulakta düzgün kabarır). */
-        fun yumusakSes(nefes: Float) = (10f.pow(1.5f * nefes) - 1) / (10f.pow(1.5f) - 1)
     }
 
     private val sr = 48000
@@ -166,7 +166,7 @@ class NeySesi(baglam: Context) {
             // Ney kaydı: perdeye göre kaydırılır; az nefeste koyu, nefes arttıkça parlak.
             val gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.2f * neyOrnek.isle(fAn, genlik, sr.toFloat()) * yumusakSes(genlik)
+            var neySesi = 1.2f * neyOrnek.isle(fAn, genlik, sr.toFloat()) * ustelSes(genlik)
             neySesi += 0.04f * hava * genlik + 0.25f * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -244,52 +244,5 @@ class NeyOrnegi(baglam: Context) {
         val k = 1f - exp(-2f * PI.toFloat() * (1200f + 8800f * nefes) / sr)
         parlak += (y - parlak) * k
         return parlak
-    }
-}
-
-/** TPT durum değişkenli süzgeç (Zavalishin); g = tan(π·fc/sr), r2 = 1/Q. */
-class Suzgec {
-    private var s1 = 0f
-    private var s2 = 0f
-
-    fun bant(x: Float, g: Float, r2: Float): Float {
-        val yuksek = (x - (r2 + g) * s1 - s2) / (1 + r2 * g + g * g)
-        val bant = g * yuksek + s1
-        s1 = g * yuksek + bant
-        val alcak = g * bant + s2
-        s2 = g * bant + alcak
-        return bant
-    }
-}
-
-/** Küçük Schroeder/Freeverb yankısı: 4 tarak + 2 tüm-geçiren, mono. Geniş, yumuşak bir oda (cami/tekke hissi). */
-class Yanki(sr: Float) {
-    private val geriBesleme = 0.86f
-    private val sonum = 0.3f
-    private val taraklar = listOf(1557, 1617, 1491, 1422).map { FloatArray((it * sr / 44100 * 1.4f).toInt()) }
-    private val tarakSira = IntArray(4)
-    private val tarakSuz = FloatArray(4)
-    private val tumler = listOf(556, 441).map { FloatArray((it * sr / 44100).toInt()) }
-    private val tumSira = IntArray(2)
-
-    fun isle(x: Float): Float {
-        var cikis = 0f
-        for (k in 0 until 4) {
-            val i = tarakSira[k]
-            val y = taraklar[k][i]
-            tarakSuz[k] = y * (1 - sonum) + tarakSuz[k] * sonum
-            taraklar[k][i] = x * 0.25f + tarakSuz[k] * geriBesleme
-            tarakSira[k] = (i + 1) % taraklar[k].size
-            cikis += y
-        }
-        for (k in 0 until 2) {
-            val i = tumSira[k]
-            val b = tumler[k][i]
-            val y = -cikis + b
-            tumler[k][i] = cikis + b * 0.5f
-            tumSira[k] = (i + 1) % tumler[k].size
-            cikis = y
-        }
-        return cikis
     }
 }

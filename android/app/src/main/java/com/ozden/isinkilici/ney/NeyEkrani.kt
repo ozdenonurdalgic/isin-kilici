@@ -5,10 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.ozden.isinkilici.ortak.NefesSecici
+import com.ozden.isinkilici.ortak.SeviyeCubugu
+import com.ozden.isinkilici.ortak.basmaAlani
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -63,17 +63,11 @@ fun NeyEkrani(ney: Ney) {
                 Dugme("Makam: ${ney.makam.ad}") { ney.makamDegistir() }
                 Dugme("Usûl: ${ney.usulAdi}") { ney.usulDegistir() }
             }
+            Box(Modifier.padding(top = 10.dp)) { NefesSecici(ney.nefes, ALTIN) }
 
-            // Nefes alanı: parmağı basılı tutmak da üfler.
+            // Nefes alanı: basma modunda parmağı yukarı kaydırmak nefesi verir.
             Box(
-                Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        ney.dokunuyor = true
-                        waitForUpOrCancellation()
-                        ney.dokunuyor = false
-                    }
-                },
+                Modifier.fillMaxWidth().weight(1f).basmaAlani { ney.nefes.kaydirma = it },
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -102,8 +96,9 @@ fun NeyEkrani(ney: Ney) {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(ney.perdeAdi, color = ALTIN, fontSize = 44.sp, fontFamily = FontFamily.Serif)
-                    Text("hafifçe salla: nefes · eğ: perde\nbasılı tut: üfle", color = Color.White.copy(alpha = 0.5f),
+                    Text(ney.nefes.kaynak.ipucu + " · eğ: perde", color = Color.White.copy(alpha = 0.5f),
                         fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Box(Modifier.padding(top = 8.dp)) { SeviyeCubugu(ney.nefes, ALTIN) }
                 }
             }
 

@@ -50,7 +50,9 @@ class AnaEtkinlik : ComponentActivity() {
     private var onde = false
 
     private val mikrofonIste = registerForActivityResult(ActivityResultContracts.RequestPermission()) { izin ->
-        if (onde && mod == Mod.ASA) { asa.durdur(); asa.baslat(izin) }
+        if (!onde) return@registerForActivityResult
+        if (mod == Mod.ASA) { asa.durdur(); asa.baslat(izin) }
+        else if (izin) { modBitir(); modBaslat() }  // ney/org: üfleme için mikrofon açılsın
     }
 
     private val mikrofonVar get() =
@@ -67,6 +69,7 @@ class AnaEtkinlik : ComponentActivity() {
         asa = Asa(this)
         bas = Bas(this)
         ney = Ney(this)
+        ney.nefes.izinIste = { mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
         val tercihler = getSharedPreferences("ayarlar", MODE_PRIVATE)
         mod = runCatching { Mod.valueOf(tercihler.getString("mod", "KILIC")!!) }.getOrDefault(Mod.KILIC)
         setContent {
