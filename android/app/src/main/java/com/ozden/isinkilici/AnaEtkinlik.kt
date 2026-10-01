@@ -38,14 +38,17 @@ import com.ozden.isinkilici.bas.Bas
 import com.ozden.isinkilici.bas.BasEkrani
 import com.ozden.isinkilici.ney.Ney
 import com.ozden.isinkilici.ney.NeyEkrani
+import com.ozden.isinkilici.org.Org
+import com.ozden.isinkilici.org.OrgEkrani
 
-enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa"), BAS("Bas"), NEY("Ney") }
+enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa"), BAS("Bas"), NEY("Ney"), ORG("Org") }
 
 class AnaEtkinlik : ComponentActivity() {
     private lateinit var kilic: Kilic
     private lateinit var asa: Asa
     private lateinit var bas: Bas
     private lateinit var ney: Ney
+    private lateinit var org: Org
     private var mod by mutableStateOf(Mod.KILIC)
     private var onde = false
 
@@ -70,6 +73,8 @@ class AnaEtkinlik : ComponentActivity() {
         bas = Bas(this)
         ney = Ney(this)
         ney.nefes.izinIste = { mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
+        org = Org(this)
+        org.nefes.izinIste = { mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
         val tercihler = getSharedPreferences("ayarlar", MODE_PRIVATE)
         mod = runCatching { Mod.valueOf(tercihler.getString("mod", "KILIC")!!) }.getOrDefault(Mod.KILIC)
         setContent {
@@ -88,6 +93,7 @@ class AnaEtkinlik : ComponentActivity() {
                     Mod.ASA -> AsaEkrani(asa)
                     Mod.BAS -> BasEkrani(bas)
                     Mod.NEY -> NeyEkrani(ney)
+                    Mod.ORG -> OrgEkrani(org)
                 }
                 ModSecici(mod, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
                     .alpha(if (kilic.acik) 0.3f else 1f)) {
@@ -109,6 +115,7 @@ class AnaEtkinlik : ComponentActivity() {
                 else { asa.baslat(false); mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
             Mod.BAS -> bas.baslat()
             Mod.NEY -> ney.baslat()
+            Mod.ORG -> org.baslat()
         }
     }
 
@@ -117,6 +124,7 @@ class AnaEtkinlik : ComponentActivity() {
         Mod.ASA -> asa.durdur()
         Mod.BAS -> bas.durdur()
         Mod.NEY -> ney.durdur()
+        Mod.ORG -> org.durdur()
     }
 
     override fun onStart() {
@@ -140,7 +148,7 @@ private fun ModSecici(secili: Mod, degistirici: Modifier, sec: (Mod) -> Unit) {
         Mod.entries.forEach { m ->
             Text(m.ad, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 color = Color.White.copy(alpha = if (m == secili) 1f else 0.55f),
-                modifier = Modifier.width(64.dp)
+                modifier = Modifier.width(58.dp)
                     .background(Color.White.copy(alpha = if (m == secili) 0.22f else 0f), CircleShape)
                     .clickable { sec(m) }
                     .padding(vertical = 6.dp))

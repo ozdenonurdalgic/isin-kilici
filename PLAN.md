@@ -62,7 +62,7 @@ Dosyalar: `IsinKilici/Ney/`, `android/.../ney/` (NeySesi, Ney, NeyEkrani).
    Mac'te 72 perde ölçümü doğru. Daha iyi kalite için özgün WAV (Freesound girişi gerekir) indirilebilir.
 3. ◐ Yalnız iOS: nefes kaynağı seçici Üfle | Bas | Salla. Üfle = mikrofonun 200 Hz altı seviyesi (-52…-22 dB),
    Bas = dokunulan yerden yukarı kaydırma (0…220 pt, her dokunuş sıfırdan), Salla = eski davranış. Ekranda seviye çubuğu + ham değer.
-   Kuruldu, eşikler denenmedi. Android'de hâlâ yalnız salla + basılı tut.
+   Kuruldu, eşikler denenmedi. Android'de de var (ortak/Nefes.kt: AudioRecord VOICE_RECOGNITION), kurulmadı.
 
 ## Org modu (Interstellar havası) — 2026-10-01
 Kilise orgu: eğim akor seçer (Am F C G Em Dm, EgimSecici, akor başına ≈16°), nefes (Üfle/Bas/Salla, ortak Nefes) kabartır.
@@ -70,7 +70,7 @@ Borular: pedal 16'+8', elde 8'+4'+2' (principal dalga tablosu), akorlar arası 0
 Arpej (96 BPM sekizlik, flüt borusu) ve saat tiki (1,25 s) aç/kapa. Ekranda Gargantua: orgla parlar, tik/akorda nabız.
 Ortak parçalar: `IsinKilici/Ortak/` (Nefes, MikrofonSeviyesi, SesOturumu, EgimSecici, Efektler, NefesGorunumleri).
 1. ◐ iOS yazıldı, kuruldu; Mac'te sentez denendi (NaN yok, gerçek zamanın %1,2'si). Telefonda denenmedi.
-2. Android eşi yok (yapılacak: OrgSesi/Org/OrgEkrani + Kotlin EgimSecici; nefes: salla + basılı tut).
+2. ◐ Android eşi yazıldı ve derlendi (OrgSesi/Org/OrgEkrani, ortak Nefes/EgimSecici); telefona kurulmadı.
 
 ---
 Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.
