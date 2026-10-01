@@ -23,9 +23,9 @@ struct NeyEkrani: View {
                     .padding(.top, 60)
                     kaynakSecici.padding(.top, 10)
 
-                    // Nefes alanı: basma modunda parmağın temas alanı nefesi verir.
+                    // Nefes alanı: basma modunda parmağı yukarı kaydırmak nefesi verir.
                     ZStack {
-                        BasmaAlani { ney.temasYaricapi = $0 }
+                        BasmaAlani { ney.kaydirma = $0 }
                         TimelineView(.animation) { zaman in
                             Canvas { ctx, boyut in
                                 Soluk(nefes: Double(ney.ses.nefesSimdi), titreme: Double(ney.ses.titremeSimdi),
@@ -100,8 +100,8 @@ struct NeyEkrani: View {
     }
 }
 
-/// Dokunuşun temas yarıçapını (UITouch.majorRadius) bildirir: bastırdıkça parmak ucu yayılır.
-/// 3D Touch'sız iPhone'larda basıncın tek yaklaşık ölçüsü; parmak kalkınca nil.
+/// Parmağın dokunduğu yerden ne kadar yukarı kaydığını bildirir (pt, aşağı eksi); her dokunuş sıfırdan
+/// başlar, parmak kalkınca nil.
 private struct BasmaAlani: UIViewRepresentable {
     let degisti: (Double?) -> Void
 
@@ -116,8 +116,15 @@ private struct BasmaAlani: UIViewRepresentable {
 
     final class Gorunum: UIView {
         var degisti: ((Double?) -> Void)?
-        override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(t.first.map { Double($0.majorRadius) }) }
-        override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(t.first.map { Double($0.majorRadius) }) }
+        private var baslangicY: CGFloat = 0
+        override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+            baslangicY = t.first?.location(in: self).y ?? 0
+            degisti?(0)
+        }
+        override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) {
+            guard let y = t.first?.location(in: self).y else { return }
+            degisti?(Double(baslangicY - y))
+        }
         override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(nil) }
         override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(nil) }
     }

@@ -59,7 +59,7 @@ Dosyalar: `IsinKilici/Ney/`, `android/.../ney/` (NeySesi, Ney, NeyEkrani).
 1. ◐ iOS kuruldu, Android derlendi (kurulmadı); telefonda ayar bekliyor (nefes eşiği, perde eğim aralığı, ses tınısı).
 2. Ney sesi fiziksel model (STK Flute türü) oldu; Mac'te 96 perde ölçümü doğru.
 3. ◐ Yalnız iOS: nefes kaynağı seçici Üfle | Bas | Salla. Üfle = mikrofonun 200 Hz altı seviyesi (-52…-22 dB),
-   Bas = parmağın temas yarıçapı (20…40 pt; 3D Touch yok), Salla = eski davranış. Ekranda seviye çubuğu + ham değer.
+   Bas = dokunulan yerden yukarı kaydırma (0…220 pt, her dokunuş sıfırdan), Salla = eski davranış. Ekranda seviye çubuğu + ham değer.
    Kuruldu, eşikler denenmedi. Android'de hâlâ yalnız salla + basılı tut.
 
 ---

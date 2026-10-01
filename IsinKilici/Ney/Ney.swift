@@ -2,7 +2,7 @@ import SwiftUI
 import CoreMotion
 import AVFoundation
 
-/// Ney'e nefes nereden gelir: mikrofona üfleme, ekrana basma (parmağın temas alanı) ya da sallama.
+/// Ney'e nefes nereden gelir: mikrofona üfleme, ekrana basıp yukarı kaydırma ya da sallama.
 enum NefesKaynagi: String, CaseIterable, Identifiable {
     case ufle, bas, salla
     var id: Self { self }
@@ -16,7 +16,7 @@ enum NefesKaynagi: String, CaseIterable, Identifiable {
     var ipucu: String {
         switch self {
         case .ufle: "alttaki mikrofona üfle · eğ: perde"
-        case .bas: "ekrana bas, bastırdıkça güçlenir · eğ: perde"
+        case .bas: "bas ve yukarı kaydır: güçlenir, aşağı: azalır · eğ: perde"
         case .salla: "hafifçe salla: nefes · eğ: perde"
         }
     }
@@ -42,12 +42,13 @@ final class Ney: ObservableObject {
             if acik, kaynak != oldValue { durdur(); baslat() }
         }
     }
-    /// Seviye çubuğu: 0–1 nefes hedefi ve ölçülen ham değer (dB ya da temas yarıçapı).
+    /// Seviye çubuğu: 0–1 nefes hedefi ve ölçülen ham değer (dB ya da kaydırma).
     @Published private(set) var seviye = 0.0
     @Published private(set) var olcum = ""
     @Published private(set) var mikrofonHatasi: String?
-    /// Basma modunda parmağın temas yarıçapı (pt); parmak kalkınca nil.
-    var temasYaricapi: Double?
+    /// Basma modunda parmağın dokunduğu yerden yukarı kaydığı mesafe (pt, aşağı eksi); parmak kalkınca nil.
+    /// Her dokunuş sıfırdan başlar.
+    var kaydirma: Double?
 
     // Ayar sabitleri: telefonda denerken buradan inceltilir.
     private let nefesEsigi = 0.12       // rad/s; altı "durgun"
@@ -57,8 +58,7 @@ final class Ney: ObservableObject {
     private let perdeTutma = 0.15       // perde sınırında titremesin diye pay (perde genişliği oranı)
     private let ufleEsigi = -52.0       // dB; mikrofonda bunun altı "üflemiyor"
     private let ufleAraligi = 30.0      // dB; eşik + bu = tam nefes
-    private let temasHafif = 20.0       // pt; hafif dokunuşun temas yarıçapı
-    private let temasAraligi = 20.0     // pt; hafif + bu = tam bastırma
+    private let kaydirmaAraligi = 220.0 // pt; dokunulan yerden bu kadar yukarı = tam nefes
 
     let ses = NeySesi()
     private let hareket = CMMotionManager()
@@ -146,9 +146,9 @@ final class Ney: ObservableObject {
             yumusatma = 0.25
             if tik % 5 == 0 { olcum = mikrofonAcik ? String(format: "%.0f dB", db) : "" }
         case .bas:
-            if let r = temasYaricapi {
-                hedef = 0.4 + 0.6 * sinirla((r - temasHafif) / temasAraligi)
-                if tik % 5 == 0 { olcum = String(format: "temas %.0f pt", r) }
+            if let k = kaydirma {
+                hedef = sinirla(k / kaydirmaAraligi)
+                if tik % 5 == 0 { olcum = String(format: "↑ %.0f pt", max(k, 0)) }
             } else {
                 hedef = 0
                 if tik % 5 == 0 { olcum = "" }
