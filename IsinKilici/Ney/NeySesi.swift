@@ -49,6 +49,9 @@ final class NeySesi {
     private var dumGuc: Float = 1, tekGuc: Float = 1
 
     // Ses iş parçacığı yazar, ana iş parçacığı okur.
+    /// Mikrofonun 200 Hz altındaki seviyesi (dBFS). Üfleme orada güçlü rüzgâr uğultusu yapar;
+    /// telefon hoparlörü o kadar pes ses veremediği için neyin kendi sesi (≥293 Hz) buraya pek girmez.
+    private(set) var mikrofonDb: Float = -100
     private(set) var nefesSimdi: Float = 0
     private(set) var titremeSimdi: Float = 0
     private(set) var usulDum = 0, usulTek = 0   // usûl vuruş sayaçları (titreşim/görüntü)
@@ -63,11 +66,28 @@ final class NeySesi {
     private var ornek: Int64 = 0, sonAdim = -1
     private var yanki = Yanki()
     private var tohum: UInt32 = 0x1B873593
+    private var mikAlcak1: Float = 0, mikAlcak2: Float = 0   // yalnız mikrofon iş parçacığı
 
-    func baslat() {
+    /// `dinle`: mikrofonu da aç (üfleme modu; izin önceden alınmış olmalı).
+    func baslat(dinle: Bool) {
         let oturum = AVAudioSession.sharedInstance()
-        try? oturum.setCategory(.playback, mode: .default)
+        if dinle {
+            try? oturum.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        } else {
+            try? oturum.setCategory(.playback, mode: .default)
+        }
         try? oturum.setActive(true)
+        mikrofonDb = -100
+        if dinle {
+            let giris = motor.inputNode
+            let bicim = giris.outputFormat(forBus: 0)
+            if bicim.sampleRate > 0 {
+                let k = 1 - exp(-2 * Float.pi * 200 / Float(bicim.sampleRate))
+                giris.installTap(onBus: 0, bufferSize: 512, format: bicim) { [weak self] tampon, _ in
+                    self?.mikrofonOlc(tampon, k)
+                }
+            }
+        }
         if kaynak == nil {
             let orneklem = motor.outputNode.outputFormat(forBus: 0).sampleRate
             let sr = orneklem > 0 ? orneklem : 48000
@@ -87,8 +107,22 @@ final class NeySesi {
     }
 
     func durdur() {
+        motor.inputNode.removeTap(onBus: 0)
         motor.stop()
         calisiyor = false
+        mikrofonDb = -100
+    }
+
+    private func mikrofonOlc(_ tampon: AVAudioPCMBuffer, _ k: Float) {
+        guard let veri = tampon.floatChannelData?[0] else { return }
+        let n = Int(tampon.frameLength)
+        var toplam: Float = 0
+        for i in 0..<n {
+            mikAlcak1 += (veri[i] - mikAlcak1) * k
+            mikAlcak2 += (mikAlcak1 - mikAlcak2) * k
+            toplam += mikAlcak2 * mikAlcak2
+        }
+        mikrofonDb = 10 * log10(max(toplam / Float(max(n, 1)), 1e-10))
     }
 
     /// Ekrandaki bendire vuruş: merkez = düm, kenar = tek.

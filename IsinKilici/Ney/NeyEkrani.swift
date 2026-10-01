@@ -21,30 +21,31 @@ struct NeyEkrani: View {
                         dugme("Usûl: \(ney.usulAdi)") { ney.usulDegistir() }
                     }
                     .padding(.top, 60)
+                    kaynakSecici.padding(.top, 10)
 
-                    // Nefes alanı: parmağı basılı tutmak da üfler.
+                    // Nefes alanı: basma modunda parmağın temas alanı nefesi verir.
                     ZStack {
+                        BasmaAlani { ney.temasYaricapi = $0 }
                         TimelineView(.animation) { zaman in
                             Canvas { ctx, boyut in
                                 Soluk(nefes: Double(ney.ses.nefesSimdi), titreme: Double(ney.ses.titremeSimdi),
                                       t: zaman.date.timeIntervalSinceReferenceDate, renk: altin).ciz(&ctx, boyut)
                             }
                         }
+                        .allowsHitTesting(false)
                         VStack(spacing: 4) {
                             Text(ney.perdeAdi)
                                 .font(.system(size: 44, weight: .medium, design: .serif))
                                 .foregroundStyle(altin)
-                            Text("hafifçe salla: nefes · eğ: perde\nbasılı tut: üfle")
+                            Text(ney.kaynak.ipucu)
                                 .font(.caption)
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(.white.opacity(0.5))
+                            seviyeCubugu.padding(.top, 8)
                         }
+                        .allowsHitTesting(false)
                     }
                     .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { _ in ney.dokunuyor = true }
-                        .onEnded { _ in ney.dokunuyor = false })
 
                     BendirGorunumu(ney: ney, cap: cap)
                         .frame(width: cap, height: cap)
@@ -59,12 +60,66 @@ struct NeyEkrani: View {
         }
     }
 
+    private var kaynakSecici: some View {
+        HStack(spacing: 0) {
+            ForEach(NefesKaynagi.allCases) { k in
+                Button { ney.kaynak = k } label: {
+                    Text(k.ad)
+                        .font(.subheadline.bold())
+                        .frame(width: 64)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(altin.opacity(ney.kaynak == k ? 0.25 : 0)))
+                        .foregroundStyle(altin.opacity(ney.kaynak == k ? 1 : 0.55))
+                }
+            }
+        }
+        .padding(3)
+        .background(Capsule().stroke(altin.opacity(0.4)))
+    }
+
+    /// Nefes hedefi (0–1) ve ham ölçüm; eşikleri telefonda ayarlamak için.
+    private var seviyeCubugu: some View {
+        VStack(spacing: 3) {
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12))
+                Capsule().fill(altin.opacity(0.8)).frame(width: 140 * ney.seviye)
+            }
+            .frame(width: 140, height: 5)
+            Text(ney.mikrofonHatasi ?? ney.olcum)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(ney.mikrofonHatasi == nil ? .white.opacity(0.45) : .orange.opacity(0.8))
+        }
+    }
+
     private func dugme(_ baslik: String, _ eylem: @escaping () -> Void) -> some View {
         Button(baslik, action: eylem)
             .font(.subheadline.bold())
             .padding(.horizontal, 14).padding(.vertical, 6)
             .background(Capsule().stroke(altin.opacity(0.6)))
             .foregroundStyle(altin)
+    }
+}
+
+/// Dokunuşun temas yarıçapını (UITouch.majorRadius) bildirir: bastırdıkça parmak ucu yayılır.
+/// 3D Touch'sız iPhone'larda basıncın tek yaklaşık ölçüsü; parmak kalkınca nil.
+private struct BasmaAlani: UIViewRepresentable {
+    let degisti: (Double?) -> Void
+
+    func makeUIView(context: Context) -> Gorunum {
+        let g = Gorunum()
+        g.degisti = degisti
+        g.isMultipleTouchEnabled = false
+        return g
+    }
+
+    func updateUIView(_ g: Gorunum, context: Context) { g.degisti = degisti }
+
+    final class Gorunum: UIView {
+        var degisti: ((Double?) -> Void)?
+        override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(t.first.map { Double($0.majorRadius) }) }
+        override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(t.first.map { Double($0.majorRadius) }) }
+        override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(nil) }
+        override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { degisti?(nil) }
     }
 }
 
