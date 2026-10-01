@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ozden.isinkilici.Titresim
+import kotlin.math.asin
 import kotlin.math.sqrt
 
 /**
@@ -31,9 +32,11 @@ class Ney(baglam: Context) : SensorEventListener {
     // Ayar sabitleri: telefonda denerken buradan inceltilir (iOS ile aynı birimler).
     private val nefesEsigi = 0.12f       // rad/s; altı "durgun"
     private val nefesAraligi = 1.3f      // rad/s; eşik + bu = tam nefes (sakin salınım yeter)
-    private val egimAlt = -0.2f          // yerçekiminin +Y payı: bu eğimde en pes perde
-    private val egimUst = 0.95f          // bu eğimde en tiz perde
-    private val perdeTutma = 0.15f       // perde sınırında titremesin diye pay (perde genişliği oranı)
+    private val aciAlt = -15f            // derece; telefonun üst kenarı bu açıdayken en pes perde
+    private val aciUst = 80f             // derece; en tiz perde (8 perde → perde başına ≈12°)
+    private val aciYumusatma = 0.15f     // ≈50 Hz'de; el titremesi perdeyi oynatmasın (τ ≈ 0,12 s)
+    private val perdeTutma = 0.35f       // perde sınırında pay (perde genişliği oranı, ≈4°)
+    private val perdeBekleme = 120L      // ms; yeni perde bu kadar sabit kalınca geçilir
 
     val ses = NeySesi()
     private val algilayicilar = baglam.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -44,6 +47,9 @@ class Ney(baglam: Context) : SensorEventListener {
     private var sonDum = 0
     private var sonTek = 0
     private var acik = false
+    private var aci = Float.NaN
+    private var adayPerde = 0
+    private var adayZamani = 0L
 
     val makam get() = Makam.HEPSI[makamSirasi]
     val perdeAdi get() = makam.perdeler[perdeSirasi]
@@ -101,13 +107,20 @@ class Ney(baglam: Context) : SensorEventListener {
                 titresimGuncelle()
             }
             Sensor.TYPE_GRAVITY -> {
-                // Android yerçekimini yukarı yönlü verir: üst kenar yukarı baktıkça y artar.
-                val egim = y / SensorManager.GRAVITY_EARTH
+                // Android yerçekimini yukarı yönlü verir: üst kenar yukarı baktıkça y artar; açıya çevrilip yumuşatılır.
+                val hamAci = Math.toDegrees(asin((y / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f).toDouble())).toFloat()
+                aci = if (aci.isNaN()) hamAci else aci + (hamAci - aci) * aciYumusatma
                 val sayi = makam.komalar.size
-                val konum = (egim - egimAlt) / (egimUst - egimAlt) * sayi
+                val konum = (aci - aciAlt) / (aciUst - aciAlt) * sayi
+                var yeni = perdeSirasi
                 if (konum < perdeSirasi - perdeTutma || konum > perdeSirasi + 1 + perdeTutma) {
-                    val yeni = konum.toInt().coerceIn(0, sayi - 1)
-                    if (yeni != perdeSirasi) { perdeSirasi = yeni; notaGuncelle() }
+                    yeni = konum.toInt().coerceIn(0, sayi - 1)
+                }
+                val simdi = SystemClock.uptimeMillis()
+                when {
+                    yeni == perdeSirasi -> adayPerde = perdeSirasi
+                    yeni != adayPerde -> { adayPerde = yeni; adayZamani = simdi }
+                    simdi - adayZamani > perdeBekleme -> { perdeSirasi = yeni; notaGuncelle() }
                 }
             }
         }

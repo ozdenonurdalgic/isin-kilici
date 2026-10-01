@@ -53,9 +53,11 @@ final class Ney: ObservableObject {
     // Ayar sabitleri: telefonda denerken buradan inceltilir.
     private let nefesEsigi = 0.12       // rad/s; altı "durgun"
     private let nefesAraligi = 1.3      // rad/s; eşik + bu = tam nefes (sakin salınım yeter)
-    private let egimAlt = -0.2          // yerçekimi -Y payı: bu eğimde en pes perde
-    private let egimUst = 0.95          // bu eğimde en tiz perde
-    private let perdeTutma = 0.15       // perde sınırında titremesin diye pay (perde genişliği oranı)
+    private let aciAlt = -15.0          // derece; telefonun üst kenarı bu açıdayken en pes perde
+    private let aciUst = 80.0           // derece; en tiz perde (8 perde → perde başına ≈12°)
+    private let aciYumusatma = 0.08     // 100 Hz'de; el titremesi perdeyi oynatmasın (τ ≈ 0,12 s)
+    private let perdeTutma = 0.35       // perde sınırında pay (perde genişliği oranı, ≈4°)
+    private let perdeBekleme = 0.12     // s; yeni perde bu kadar sabit kalınca geçilir
     private let ufleEsigi = -52.0       // dB; mikrofonda bunun altı "üflemiyor"
     private let ufleAraligi = 30.0      // dB; eşik + bu = tam nefes
     private let kaydirmaAraligi = 220.0 // pt; dokunulan yerden bu kadar yukarı = tam nefes
@@ -68,6 +70,9 @@ final class Ney: ObservableObject {
     private var acik = false
     private var mikrofonAcik = false
     private var tik = 0
+    private var aci: Double?
+    private var adayPerde = 0
+    private var adayZamani = Date.distantPast
 
     init() { titresim.baslat() }
 
@@ -164,14 +169,25 @@ final class Ney: ObservableObject {
         tik &+= 1
         if tik % 5 == 0 { seviye = hedef }
 
-        // Yerçekimi aşağı yönlü: telefonun üst kenarı yukarı baktıkça -y artar.
-        let egim = -veri.gravity.y
+        // Yerçekimi aşağı yönlü: telefonun üst kenarı yukarı baktıkça -y artar; açıya çevrilip yumuşatılır.
+        let hamAci = asin(min(max(-veri.gravity.y, -1), 1)) * 180 / .pi
+        let a = aci.map { $0 + (hamAci - $0) * aciYumusatma } ?? hamAci
+        aci = a
         let sayi = makam.komalar.count
-        let konum = (egim - egimAlt) / (egimUst - egimAlt) * Double(sayi)
+        let konum = (a - aciAlt) / (aciUst - aciAlt) * Double(sayi)
         let sira = Double(perdeSirasi)
+        var yeni = perdeSirasi
         if konum < sira - perdeTutma || konum > sira + 1 + perdeTutma {
-            let yeni = min(max(Int(konum), 0), sayi - 1)
-            if yeni != perdeSirasi { perdeSirasi = yeni; notaGuncelle() }
+            yeni = min(max(Int(konum), 0), sayi - 1)
+        }
+        if yeni == perdeSirasi {
+            adayPerde = perdeSirasi
+        } else if yeni != adayPerde {
+            adayPerde = yeni
+            adayZamani = Date()
+        } else if Date().timeIntervalSince(adayZamani) > perdeBekleme {
+            perdeSirasi = yeni
+            notaGuncelle()
         }
 
         // Titreşim: nefesle birlikte, vibratoyla hafifçe dalgalanan yumuşak akış.
