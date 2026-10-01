@@ -48,8 +48,15 @@ Serbest çalış: savurma hızı = ses + wobble hızı/derinliği, eğim = süzg
 davul açıkken wobble tempoya oturur (1/4, 1/8, 1/8T, 1/16). Titreşim wobble'la ve kick/snare'le atar.
 Dosyalar: `IsinKilici/Bas/`, `android/.../bas/` (BasSesi, Bas, BasEkrani).
 1. ◐ iOS + Android yazıldı, ikisi de derlendi; sentez Mac'te çevrimdışı denendi (NaN yok, spektrum örneğe benziyor).
-   Telefonlarda denenmedi: iPhone'da ücretsiz hesap 3 uygulama sınırı dolu, Android USB'de değildi.
+   iPhone'da denendi, beğenildi; drop hızlı ritimde kaçıyordu → tepe algılama + 0,1 s (düzeltildi).
 2. Telefonda ayar: eşikler, nota çevirme açısı, titreşim gücü, ses tınısı (gerekirse kullanıcıdan örnek dosya).
+
+## Ney modu (sakin) — 2026-10-01
+Hafif salınım = nefes (parmağı basılı tutmak da üfler), eğim = perde; makam Rast/Uşşak/Hicaz (53 koma),
+perdeler arası kayış + tutuldukça derinleşen vibrato + nefes gürültüsü + yankı. Bendir ekranda: orta düm, kenar tek;
+usûl döngüsü Sofyan/Düyek/Semâî (66 BPM). Titreşim nefesle yumuşak akar, vuruşta düm/tek tıkı.
+Dosyalar: `IsinKilici/Ney/`, `android/.../ney/` (NeySesi, Ney, NeyEkrani).
+1. ◐ iOS kuruldu, Android derlendi (kurulmadı); telefonda ayar bekliyor (nefes eşiği, perde eğim aralığı, ses tınısı).
 
 ---
 Aşağısı ilk plan (BLE + zamanlama); yukarıdaki kararlar geçerlidir.

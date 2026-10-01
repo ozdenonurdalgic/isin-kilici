@@ -36,13 +36,16 @@ import com.ozden.isinkilici.asa.Asa
 import com.ozden.isinkilici.asa.AsaEkrani
 import com.ozden.isinkilici.bas.Bas
 import com.ozden.isinkilici.bas.BasEkrani
+import com.ozden.isinkilici.ney.Ney
+import com.ozden.isinkilici.ney.NeyEkrani
 
-enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa"), BAS("Bas") }
+enum class Mod(val ad: String) { KILIC("Kılıç"), ASA("Asa"), BAS("Bas"), NEY("Ney") }
 
 class AnaEtkinlik : ComponentActivity() {
     private lateinit var kilic: Kilic
     private lateinit var asa: Asa
     private lateinit var bas: Bas
+    private lateinit var ney: Ney
     private var mod by mutableStateOf(Mod.KILIC)
     private var onde = false
 
@@ -63,6 +66,7 @@ class AnaEtkinlik : ComponentActivity() {
         kilic = Kilic(this)
         asa = Asa(this)
         bas = Bas(this)
+        ney = Ney(this)
         val tercihler = getSharedPreferences("ayarlar", MODE_PRIVATE)
         mod = runCatching { Mod.valueOf(tercihler.getString("mod", "KILIC")!!) }.getOrDefault(Mod.KILIC)
         setContent {
@@ -80,6 +84,7 @@ class AnaEtkinlik : ComponentActivity() {
                     }
                     Mod.ASA -> AsaEkrani(asa)
                     Mod.BAS -> BasEkrani(bas)
+                    Mod.NEY -> NeyEkrani(ney)
                 }
                 ModSecici(mod, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
                     .alpha(if (kilic.acik) 0.3f else 1f)) {
@@ -100,6 +105,7 @@ class AnaEtkinlik : ComponentActivity() {
             Mod.ASA -> if (mikrofonVar) asa.baslat(true)
                 else { asa.baslat(false); mikrofonIste.launch(Manifest.permission.RECORD_AUDIO) }
             Mod.BAS -> bas.baslat()
+            Mod.NEY -> ney.baslat()
         }
     }
 
@@ -107,6 +113,7 @@ class AnaEtkinlik : ComponentActivity() {
         Mod.KILIC -> kilic.durdur()
         Mod.ASA -> asa.durdur()
         Mod.BAS -> bas.durdur()
+        Mod.NEY -> ney.durdur()
     }
 
     override fun onStart() {
@@ -115,7 +122,7 @@ class AnaEtkinlik : ComponentActivity() {
         modBaslat()
     }
 
-    // Uygulamadan çıkınca kılıç/asa/bas kapanır ve ses motoru durur. onPause değil: izin penceresi de onPause
+    // Uygulamadan çıkınca açık mod kapanır ve ses motoru durur. onPause değil: izin penceresi de onPause
     // tetikler, düello orada kopmasın.
     override fun onStop() {
         super.onStop()
@@ -130,7 +137,7 @@ private fun ModSecici(secili: Mod, degistirici: Modifier, sec: (Mod) -> Unit) {
         Mod.entries.forEach { m ->
             Text(m.ad, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 color = Color.White.copy(alpha = if (m == secili) 1f else 0.55f),
-                modifier = Modifier.width(70.dp)
+                modifier = Modifier.width(64.dp)
                     .background(Color.White.copy(alpha = if (m == secili) 0.22f else 0f), CircleShape)
                     .clickable { sec(m) }
                     .padding(vertical = 6.dp))

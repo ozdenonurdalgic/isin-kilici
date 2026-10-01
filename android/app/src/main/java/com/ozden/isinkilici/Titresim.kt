@@ -104,14 +104,30 @@ class Titresim(baglam: Context) {
         }
     }
 
-    /** Davul vuruşu: kısa tık; ardından dalga yeniden kurulsun. */
-    fun vurus(siddet: Float) {
-        cal(longArrayOf(30), intArrayOf(genlik(siddet)), tekrar = -1)
+    /** Davul vuruşu: kısa tık (düm için daha uzun); ardından dalga/sürekli titreşim yeniden kurulsun. */
+    fun vurus(siddet: Float, sure: Long = 30) {
+        cal(longArrayOf(sure), intArrayOf(genlik(siddet)), tekrar = -1)
         dalgaYenile()
     }
 
     /** Araya giren tek seferlik titreşimden sonra çağrılır: dalga bir sonraki güncellemede yeniden başlar. */
-    fun dalgaYenile() { dalgaPeriyot = -1; dalgaTepe = -1; sonGonderim = SystemClock.uptimeMillis() }
+    fun dalgaYenile() {
+        dalgaPeriyot = -1; dalgaTepe = -1; surekliGenlik = -1
+        sonGonderim = SystemClock.uptimeMillis()
+    }
+
+    private var surekliGenlik = -1
+
+    /** Ney modu: nefesle birlikte akan yumuşak, sürekli titreşim (güç değişince yeniden başlatılır). */
+    fun surekli(siddet: Float) {
+        if (!genlikVar || !titrestirici.hasVibrator()) return
+        val g = if (siddet < 0.03f) 0 else genlik(siddet)
+        val simdi = SystemClock.uptimeMillis()
+        if (abs(g - surekliGenlik) < 12 || simdi - sonGonderim < 60) return
+        surekliGenlik = g; sonGonderim = simdi
+        if (g == 0) titrestirici.cancel()
+        else titrestirici.vibrate(VibrationEffect.createWaveform(longArrayOf(1000), intArrayOf(g), 0))
+    }
 
     /** Asa, Protego:yumuşak açılan, sönen kalkan titreşimi. */
     fun kalkan() {
