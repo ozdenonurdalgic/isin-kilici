@@ -12,7 +12,7 @@ struct IsinKiliciApp: App {
 }
 
 enum Mod: String, CaseIterable, Identifiable {
-    case kilic, asa, bas, ney
+    case kilic, asa, bas, ney, org
     var id: Self { self }
     var ad: String {
         switch self {
@@ -20,6 +20,7 @@ enum Mod: String, CaseIterable, Identifiable {
         case .asa: "Asa"
         case .bas: "Bas"
         case .ney: "Ney"
+        case .org: "Org"
         }
     }
 }
@@ -30,6 +31,7 @@ struct AnaEkran: View {
     @StateObject private var asa = Asa()
     @StateObject private var bas = Bas()
     @StateObject private var ney = Ney()
+    @StateObject private var org = Org()
     @AppStorage("mod") private var mod: Mod = .kilic
 
     var body: some View {
@@ -39,13 +41,14 @@ struct AnaEkran: View {
             case .asa: AsaEkrani(asa: asa)
             case .bas: BasEkrani(bas: bas)
             case .ney: NeyEkrani(ney: ney)
+            case .org: OrgEkrani(org: org)
             }
             HStack(spacing: 0) {
                 ForEach(Mod.allCases) { m in
                     Button { mod = m } label: {
                         Text(m.ad)
                             .font(.subheadline.bold())
-                            .frame(width: 64)
+                            .frame(width: 58)
                             .padding(.vertical, 6)
                             .background(Capsule().fill(Color.white.opacity(mod == m ? 0.22 : 0)))
                             .foregroundStyle(.white.opacity(mod == m ? 1 : 0.55))

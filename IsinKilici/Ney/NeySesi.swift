@@ -90,9 +90,6 @@ final class NeySesi {
         calisiyor = false
     }
 
-    /// Nefesten ses yüksekliği: sıfırdan başlar, 30 dB'lik üstel eğri (kulakta düzgün kabarır).
-    static func yumusakSes(_ nefes: Float) -> Float { (pow(10, 1.5 * nefes) - 1) / (pow(10, 1.5) - 1) }
-
     /// Ekrandaki bendire vuruş: merkez = düm, kenar = tek.
     func dum(_ guc: Float) { dumGuc = guc; dumSayaci &+= 1 }
     func tek(_ guc: Float) { tekGuc = guc; tekSayaci &+= 1 }
@@ -133,7 +130,7 @@ final class NeySesi {
             // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
             let gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * Self.yumusakSes(genlik)
+            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * ustelSes(genlik)
             neySesi += 0.04 * hava * genlik + 0.25 * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -189,7 +186,7 @@ struct NeyBorusu {
         let gecikme = min(sr / (f * 0.66666) + 0.8, 2000)
         let kutup = 0.7 - 0.1 * 22050 / sr
         // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü).
-        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini yumusakSes ayarlar.
+        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini ustelSes ayarlar.
         var basinc = (0.95 + 0.17 * nefes) * min(nefes * 25, 1)
         basinc += basinc * 0.3 * gurultu                         // nefes türbülansı
         let boruCikis = oku(boru, gecikme)
@@ -201,61 +198,5 @@ struct NeyBorusu {
         boru[yaz] = j + 0.5 * dcY
         yaz = (yaz + 1) & 2047
         return 0.3 * boruCikis
-    }
-}
-
-/// TPT durum değişkenli süzgeç (Zavalishin); g = tan(π·fc/sr), r2 = 1/Q.
-struct Suzgec {
-    private var s1: Float = 0, s2: Float = 0
-
-    mutating func bant(_ x: Float, _ g: Float, _ r2: Float) -> Float {
-        let yuksek = (x - (r2 + g) * s1 - s2) / (1 + r2 * g + g * g)
-        let bant = g * yuksek + s1
-        s1 = g * yuksek + bant
-        let alcak = g * bant + s2
-        s2 = g * bant + alcak
-        return bant
-    }
-}
-
-/// Küçük Schroeder/Freeverb yankısı: 4 tarak + 2 tüm-geçiren, mono. Geniş, yumuşak bir oda (cami/tekke hissi).
-struct Yanki {
-    private var taraklar: [[Float]] = []
-    private var tarakSira: [Int] = []
-    private var tarakSuz: [Float] = []
-    private var tumler: [[Float]] = []
-    private var tumSira: [Int] = []
-    private let geriBesleme: Float = 0.86
-    private let sonum: Float = 0.3
-
-    init(sr: Float = 48000) {
-        let olcek = sr / 44100
-        taraklar = [1557, 1617, 1491, 1422].map { [Float](repeating: 0, count: Int(Float($0) * olcek * 1.4)) }
-        tarakSira = [0, 0, 0, 0]
-        tarakSuz = [0, 0, 0, 0]
-        tumler = [556, 441].map { [Float](repeating: 0, count: Int(Float($0) * olcek)) }
-        tumSira = [0, 0]
-    }
-
-    mutating func isle(_ x: Float) -> Float {
-        guard !taraklar.isEmpty else { return 0 }
-        var cikis: Float = 0
-        for k in 0..<4 {
-            let i = tarakSira[k]
-            let y = taraklar[k][i]
-            tarakSuz[k] = y * (1 - sonum) + tarakSuz[k] * sonum
-            taraklar[k][i] = x * 0.25 + tarakSuz[k] * geriBesleme
-            tarakSira[k] = (i + 1) % taraklar[k].count
-            cikis += y
-        }
-        for k in 0..<2 {
-            let i = tumSira[k]
-            let b = tumler[k][i]
-            let y = -cikis + b
-            tumler[k][i] = cikis + b * 0.5
-            tumSira[k] = (i + 1) % tumler[k].count
-            cikis = y
-        }
-        return cikis
     }
 }
