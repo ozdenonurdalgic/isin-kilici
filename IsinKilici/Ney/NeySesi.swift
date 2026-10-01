@@ -55,8 +55,8 @@ final class NeySesi {
 
     // Yalnız ses iş parçacığının durumu
     private var f: Float = 293.66, sonHedef: Float = 293.66, genlik: Float = 0, tutma: Float = 0
-    private var faz: Float = 0, vibFaz: Float = 0, uflemeZ: Float = 0
-    private var nefesSuz = Suzgec(), tekSuz = Suzgec(), zilSuz = Suzgec(), hava: Float = 0
+    private var vibFaz: Float = 0, uflemeZ: Float = 0
+    private var boru = NeyBorusu(), tekSuz = Suzgec(), zilSuz = Suzgec(), hava: Float = 0
     private var sonDum = 0, sonTek = 0
     private var dumZ: Float = 0, dumP: Float = 0, dumFaz: Float = 0, dumSuz: Float = 0, dumA: Float = 1
     private var tekZ: Float = 0, tekFaz: Float = 0, tekA: Float = 1, zilZ: Float = 0
@@ -114,8 +114,6 @@ final class NeySesi {
         let uflemeS = exp(-dt / 0.06)
         let dumS = exp(-dt / 0.38), dumPS = exp(-dt / 0.05), tekS = exp(-dt / 0.07), zilS = exp(-dt / 0.16)
         let ornekBasinaAdim = Self.tempo / 60 * 2 / Double(sr)
-        // Nefes gürültüsü: perdenin çevresinde rezonanslı bant (SVF), Q ≈ 9.
-        let g = tan(Float.pi * min(f, sr * 0.4) / sr), r2: Float = 1 / 9
         let gt = tan(Float.pi * 900 / sr), gz = tan(Float.pi * 3200 / sr)
         let hk = 1 - exp(-ikiPi * 1800 / sr)
 
@@ -129,20 +127,12 @@ final class NeySesi {
             vibFaz += 5.2 * dt; vibFaz -= floor(vibFaz)
             let vibDerinlik = 0.008 * min(max((tutma - 0.5) / 1.2, 0), 1) * (0.5 + 0.5 * genlik)
             let fAn = f * (1 + vibDerinlik * sin(ikiPi * vibFaz))
-            faz += fAn * dt; faz -= floor(faz)
 
-            // Ton: güçlü temel + az harmonik; nefes arttıkça parlaklaşır.
-            let p = ikiPi * faz
-            let parlak = 0.15 + 0.35 * genlik
-            let ton = sin(p) + parlak * 0.5 * sin(2 * p) + parlak * 0.45 * sin(3 * p) + parlak * 0.15 * sin(4 * p)
-
+            // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
             let gr = gurultu()
-            let bant = nefesSuz.bant(gr, g, r2)
             hava += (gr - hava) * hk
-            let nefesSesi = 1.6 * bant + 0.05 * hava
-
-            var neySesi = (0.42 * ton + 0.55 * nefesSesi) * genlik * genlik.squareRoot()
-            neySesi += 0.25 * hava * uflemeZ
+            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * (0.35 + 0.65 * genlik)
+            neySesi += 0.04 * hava * genlik + 0.25 * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
             if let u {
@@ -175,6 +165,40 @@ final class NeySesi {
         }
         nefesSimdi = genlik
         titremeSimdi = sin(ikiPi * vibFaz)
+    }
+}
+
+/// Ney borusu: STK Flute türü dalga kılavuzu (Cook). Nefes basıncı ağızlıktaki jet gecikmesinden geçip
+/// x·(x²−1) doğrusalsızlığına çarpar, boru gecikmesinde gidip gelir; perdeyi boru uzunluğu belirler.
+/// Boru gecikmesi sr / (f·⅔) + 0,8: model ³⁄₂ oranında tiz çalar; +0,8 örnek ölçülerek bulundu (±10 sent).
+struct NeyBorusu {
+    private var boru = [Float](repeating: 0, count: 2048), jet = [Float](repeating: 0, count: 2048)
+    private var yaz = 0
+    private var suz: Float = 0, dcX: Float = 0, dcY: Float = 0
+
+    private func oku(_ hat: [Float], _ gecikme: Float) -> Float {
+        var r = Float(yaz) - gecikme
+        if r < 0 { r += Float(hat.count) }
+        let i = Int(r), k = r - Float(i)
+        return hat[i & 2047] * (1 - k) + hat[(i + 1) & 2047] * k
+    }
+
+    mutating func isle(f: Float, nefes: Float, gurultu: Float, sr: Float) -> Float {
+        let gecikme = min(sr / (f * 0.66666) + 0.8, 2000)
+        let kutup = 0.7 - 0.1 * 22050 / sr
+        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü);
+        // çok az nefeste ses vermeden hışırdar — neyin "fff" girişi.
+        var basinc = (0.95 + 0.25 * nefes) * min(nefes * 4, 1)
+        basinc += basinc * 0.3 * gurultu                         // nefes türbülansı
+        let boruCikis = oku(boru, gecikme)
+        suz = (1 - kutup) * -boruCikis + kutup * suz              // borudaki kayıp (alçak geçiren)
+        dcY = suz - dcX + 0.995 * dcY; dcX = suz                  // DC engelleyici
+        jet[yaz] = basinc - 0.5 * dcY
+        let fark = oku(jet, gecikme * 0.32 - 1)
+        let j = min(max(fark * (fark * fark - 1), -1), 1)
+        boru[yaz] = j + 0.5 * dcY
+        yaz = (yaz + 1) & 2047
+        return 0.3 * boruCikis
     }
 }
 
