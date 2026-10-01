@@ -13,13 +13,14 @@ final class Bas: ObservableObject {
     private let hizEsigi = 0.6          // rad/s; altı "durgun"
     private let hizAraligi = 7.0        // rad/s; eşik + bu = tam hız
     private let dropIvmesi = 2.0        // g
-    private let dropAraligi = 0.4       // s
+    private let dropAraligi = 0.1       // s; hızlı ritimde art arda vuruşlar kaçmasın
     private let cevirmeAraligi = 55.0   // derece; sola-sağa bu kadar çevirince notalar biter
 
     let ses = BasSesi()
     private let hareket = CMMotionManager()
     private let titresim = Titresim()
     private var sonDrop = Date.distantPast
+    private var dropTepe = 0.0          // eşiği geçen vuruşun en yüksek ivmesi; 0 = beklemede, eksi = kurulmayı bekliyor
     private var sonKick = 0, sonSnare = 0
     private var acik = false
 
@@ -67,12 +68,19 @@ final class Bas: ObservableObject {
 
         let a = veri.userAcceleration
         let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-        if g > dropIvmesi, Date().timeIntervalSince(sonDrop) > dropAraligi {
-            sonDrop = Date()
-            ses.drop()
-            dropSayaci += 1
-            titresim.carp()
+        // Vuruş tepesinde bir kez: eşiği geçince tepe izlenir, ivme düşmeye başlayınca drop çalar;
+        // ivme tepenin yarısının altına inince sıradaki vuruşa kurulur.
+        if dropTepe >= 0, g > dropIvmesi { dropTepe = max(dropTepe, g) }
+        if dropTepe > 0, g < dropTepe * 0.8 {
+            if Date().timeIntervalSince(sonDrop) > dropAraligi {
+                sonDrop = Date()
+                ses.drop()
+                dropSayaci += 1
+                titresim.carp()
+            }
+            dropTepe = -dropTepe
         }
+        if dropTepe < 0, g < max(1.0, -dropTepe * 0.5) { dropTepe = 0 }
 
         // Titreşim: sesin gücü × wobble; parlak süzgeçte keskin.
         let siddet = ses.sesSimdi * (0.25 + 0.75 * ses.lfoSimdi)

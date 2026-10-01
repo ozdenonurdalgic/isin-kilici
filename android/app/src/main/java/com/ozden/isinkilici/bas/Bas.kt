@@ -28,7 +28,7 @@ class Bas(baglam: Context) : SensorEventListener {
     private val hizEsigi = 0.6f          // rad/s; altı "durgun"
     private val hizAraligi = 7f          // rad/s; eşik + bu = tam hız
     private val dropIvmesi = 2f          // g
-    private val dropAraligi = 400L       // ms
+    private val dropAraligi = 100L       // ms; hızlı ritimde art arda vuruşlar kaçmasın
     private val cevirmeAraligi = 55.0    // derece; sola-sağa bu kadar çevirince notalar biter
 
     val ses = BasSesi()
@@ -38,6 +38,7 @@ class Bas(baglam: Context) : SensorEventListener {
     private val yercekimi = algilayicilar.getDefaultSensor(Sensor.TYPE_GRAVITY)
     private val titresim = Titresim(baglam)
     private var sonDrop = 0L
+    private var dropTepe = 0f            // eşiği geçen vuruşun en yüksek ivmesi; 0 = beklemede, eksi = kurulmayı bekliyor
     private var sonKick = 0
     private var sonSnare = 0
     private var acik = false
@@ -89,14 +90,22 @@ class Bas(baglam: Context) : SensorEventListener {
                 val ax = x / SensorManager.GRAVITY_EARTH
                 val ay = y / SensorManager.GRAVITY_EARTH
                 val az = z / SensorManager.GRAVITY_EARTH
-                val simdi = SystemClock.uptimeMillis()
-                if (sqrt(ax * ax + ay * ay + az * az) > dropIvmesi && simdi - sonDrop > dropAraligi) {
-                    sonDrop = simdi
-                    ses.drop()
-                    dropSayaci++
-                    titresim.carp()
-                    titresim.dalgaYenile()
+                val g = sqrt(ax * ax + ay * ay + az * az)
+                // Vuruş tepesinde bir kez: eşiği geçince tepe izlenir, ivme düşmeye başlayınca drop çalar;
+                // ivme tepenin yarısının altına inince sıradaki vuruşa kurulur.
+                if (dropTepe >= 0f && g > dropIvmesi) dropTepe = maxOf(dropTepe, g)
+                if (dropTepe > 0f && g < dropTepe * 0.8f) {
+                    val simdi = SystemClock.uptimeMillis()
+                    if (simdi - sonDrop > dropAraligi) {
+                        sonDrop = simdi
+                        ses.drop()
+                        dropSayaci++
+                        titresim.carp()
+                        titresim.dalgaYenile()
+                    }
+                    dropTepe = -dropTepe
                 }
+                if (dropTepe < 0f && g < maxOf(1f, -dropTepe * 0.5f)) dropTepe = 0f
             }
         }
     }
