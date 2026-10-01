@@ -1,28 +1,7 @@
 import SwiftUI
 import CoreMotion
-import AVFoundation
 
-/// Ney'e nefes nereden gelir: mikrofona üfleme, ekrana basıp yukarı kaydırma ya da sallama.
-enum NefesKaynagi: String, CaseIterable, Identifiable {
-    case ufle, bas, salla
-    var id: Self { self }
-    var ad: String {
-        switch self {
-        case .ufle: "Üfle"
-        case .bas: "Bas"
-        case .salla: "Salla"
-        }
-    }
-    var ipucu: String {
-        switch self {
-        case .ufle: "alttaki mikrofona üfle · eğ: perde"
-        case .bas: "bas ve yukarı kaydır: güçlenir, aşağı: azalır · eğ: perde"
-        case .salla: "hafifçe salla: nefes · eğ: perde"
-        }
-    }
-}
-
-/// Ney modu: nefes mikrofona üflemekten, ekrana basmaktan ya da sallamaktan gelir; eğim perdeyi seçer (makam dizisinde),
+/// Ney modu: nefes (Nefes) mikrofona üflemekten, ekrana basmaktan ya da sallamaktan gelir; eğim perdeyi seçer (makam dizisinde),
 /// ekrandaki bendire dokunmak düm/tek çalar; isteğe bağlı usûl döngüsü. Titreşim nefesle yumuşakça akar.
 final class Ney: ObservableObject {
     struct Halka: Identifiable {
@@ -36,45 +15,22 @@ final class Ney: ObservableObject {
     @Published var makamSirasi = 0 { didSet { notaGuncelle() } }
     @Published var usulSirasi = -1 { didSet { ses.usul = usulSirasi >= 0 ? Usul.hepsi[usulSirasi] : nil } }
     @Published private(set) var halkalar: [Halka] = []
-    @Published var kaynak = NefesKaynagi(rawValue: UserDefaults.standard.string(forKey: "neyNefes") ?? "") ?? .ufle {
-        didSet {
-            UserDefaults.standard.set(kaynak.rawValue, forKey: "neyNefes")
-            if acik, kaynak != oldValue { durdur(); baslat() }
-        }
-    }
-    /// Seviye çubuğu: 0–1 nefes hedefi ve ölçülen ham değer (dB ya da kaydırma).
-    @Published private(set) var seviye = 0.0
-    @Published private(set) var olcum = ""
-    @Published private(set) var mikrofonHatasi: String?
-    /// Basma modunda parmağın dokunduğu yerden yukarı kaydığı mesafe (pt, aşağı eksi); parmak kalkınca nil.
-    /// Her dokunuş sıfırdan başlar.
-    var kaydirma: Double?
-
-    // Ayar sabitleri: telefonda denerken buradan inceltilir.
-    private let nefesEsigi = 0.12       // rad/s; altı "durgun"
-    private let nefesAraligi = 1.3      // rad/s; eşik + bu = tam nefes (sakin salınım yeter)
-    private let aciAlt = -15.0          // derece; telefonun üst kenarı bu açıdayken en pes perde
-    private let aciUst = 80.0           // derece; en tiz perde (8 perde → perde başına ≈12°)
-    private let aciYumusatma = 0.08     // 100 Hz'de; el titremesi perdeyi oynatmasın (τ ≈ 0,12 s)
-    private let perdeTutma = 0.35       // perde sınırında pay (perde genişliği oranı, ≈4°)
-    private let perdeBekleme = 0.12     // s; yeni perde bu kadar sabit kalınca geçilir
-    private let ufleEsigi = -52.0       // dB; mikrofonda bunun altı "üflemiyor"
-    private let ufleAraligi = 30.0      // dB; eşik + bu = tam nefes
-    private let kaydirmaAraligi = 220.0 // pt; dokunulan yerden bu kadar yukarı = tam nefes
-
+    let nefes = Nefes(anahtar: "neyNefes")
     let ses = NeySesi()
     private let hareket = CMMotionManager()
     private let titresim = Titresim()
-    private var nefes = 0.0
+    /// Eğim → perde: perde başına ≈12°, el titremesine karşı yumuşatmalı.
+    private var egim = EgimSecici(sayi: 8)
     private var sonDum = 0, sonTek = 0
     private var acik = false
-    private var mikrofonAcik = false
-    private var tik = 0
-    private var aci: Double?
-    private var adayPerde = 0
-    private var adayZamani = Date.distantPast
 
-    init() { titresim.baslat() }
+    init() {
+        titresim.baslat()
+        nefes.degisti = { [weak self] in
+            guard let self, self.acik else { return }
+            self.durdur(); self.baslat()
+        }
+    }
 
     var makam: Makam { Makam.hepsi[makamSirasi] }
     var perdeAdi: String { makam.perdeler[perdeSirasi] }
@@ -87,20 +43,7 @@ final class Ney: ObservableObject {
         guard !acik else { return }
         acik = true
         notaGuncelle()
-        mikrofonHatasi = nil
-        if kaynak == .ufle {
-            AVAudioApplication.requestRecordPermission { izin in
-                DispatchQueue.main.async {
-                    guard self.acik, self.kaynak == .ufle else { return }
-                    self.mikrofonAcik = izin
-                    self.mikrofonHatasi = izin ? nil : "Mikrofon izni yok — Ayarlar'dan aç ya da Bas/Salla seç"
-                    self.ses.baslat(dinle: izin)
-                }
-            }
-        } else {
-            mikrofonAcik = false
-            ses.baslat(dinle: false)
-        }
+        nefes.baslat { [weak self] kayit in self?.ses.baslat(kayit: kayit) }
         titresim.ugultuCal(true)
         titresim.ham(0, keskinlik: 0)
         UIApplication.shared.isIdleTimerDisabled = true
@@ -116,6 +59,7 @@ final class Ney: ObservableObject {
         acik = false
         hareket.stopDeviceMotionUpdates()
         ses.nefes = 0
+        nefes.durdur()
         ses.durdur()
         titresim.ugultuCal(false)
         UIApplication.shared.isIdleTimerDisabled = false
@@ -141,57 +85,15 @@ final class Ney: ObservableObject {
     private func isle(_ veri: CMDeviceMotion) {
         let r = veri.rotationRate
         let w = (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot()
-        let sinirla = { (x: Double) in min(max(x, 0), 1) }
-        let hedef: Double
-        let yumusatma: Double
-        switch kaynak {
-        case .ufle:
-            let db = Double(ses.mikrofonDb)
-            hedef = mikrofonAcik ? sinirla((db - ufleEsigi) / ufleAraligi) : 0
-            yumusatma = 0.25
-            if tik % 5 == 0 { olcum = mikrofonAcik ? String(format: "%.0f dB", db) : "" }
-        case .bas:
-            if let k = kaydirma {
-                hedef = sinirla(k / kaydirmaAraligi)
-                if tik % 5 == 0 { olcum = String(format: "↑ %.0f pt", max(k, 0)) }
-            } else {
-                hedef = 0
-                if tik % 5 == 0 { olcum = "" }
-            }
-            yumusatma = 0.2
-        case .salla:
-            hedef = sinirla((w - nefesEsigi) / nefesAraligi)
-            yumusatma = 0.08  // ani kıpırtılar nefesi kesmesin
-            if tik % 5 == 0 { olcum = "" }
-        }
-        nefes += (hedef - nefes) * yumusatma
-        ses.nefes = Float(nefes)
-        tik &+= 1
-        if tik % 5 == 0 { seviye = hedef }
-
-        // Yerçekimi aşağı yönlü: telefonun üst kenarı yukarı baktıkça -y artar; açıya çevrilip yumuşatılır.
-        let hamAci = asin(min(max(-veri.gravity.y, -1), 1)) * 180 / .pi
-        let a = aci.map { $0 + (hamAci - $0) * aciYumusatma } ?? hamAci
-        aci = a
-        let sayi = makam.komalar.count
-        let konum = (a - aciAlt) / (aciUst - aciAlt) * Double(sayi)
-        let sira = Double(perdeSirasi)
-        var yeni = perdeSirasi
-        if konum < sira - perdeTutma || konum > sira + 1 + perdeTutma {
-            yeni = min(max(Int(konum), 0), sayi - 1)
-        }
-        if yeni == perdeSirasi {
-            adayPerde = perdeSirasi
-        } else if yeni != adayPerde {
-            adayPerde = yeni
-            adayZamani = Date()
-        } else if Date().timeIntervalSince(adayZamani) > perdeBekleme {
+        let n = nefes.guncelle(donmeHizi: w)
+        ses.nefes = Float(n)
+        if let yeni = egim.guncelle(asagiYercekimiY: veri.gravity.y) {
             perdeSirasi = yeni
             notaGuncelle()
         }
 
         // Titreşim: nefesle birlikte, vibratoyla hafifçe dalgalanan yumuşak akış.
-        let siddet = Float(nefes) * 0.32 * (0.85 + 0.15 * ses.titremeSimdi)
+        let siddet = Float(n) * 0.32 * (0.85 + 0.15 * ses.titremeSimdi)
         titresim.ham(siddet, keskinlik: 0.05)
         if ses.usulDum != sonDum {
             sonDum = ses.usulDum

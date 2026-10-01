@@ -44,7 +44,12 @@ class Usul(val ad: String, val adimSayisi: Int, val dum: Set<Int>, val tek: Map<
 
 /** Ney (nefesli, perdeler arası kayan, titreşimli) + bendir + yankı; dosyasız, anlık sentez. iOS NeySesi.swift'in eşi. */
 class NeySesi {
-    companion object { const val TEMPO = 66.0 }  // usûl temposu (dörtlük/dk); sekizlik adımlar bunun iki katı
+    companion object {
+        const val TEMPO = 66.0  // usûl temposu (dörtlük/dk); sekizlik adımlar bunun iki katı
+
+        /** Nefesten ses yüksekliği: sıfırdan başlar, 30 dB'lik üstel eğri (kulakta düzgün kabarır). */
+        fun yumusakSes(nefes: Float) = (10f.pow(1.5f * nefes) - 1) / (10f.pow(1.5f) - 1)
+    }
 
     private val sr = 48000
     private val kare = 256
@@ -154,7 +159,7 @@ class NeySesi {
             // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
             val gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.1f * boru.isle(fAn, genlik, gr, sr.toFloat()) * (0.35f + 0.65f * genlik)
+            var neySesi = 1.1f * boru.isle(fAn, genlik, gr, sr.toFloat()) * yumusakSes(genlik)
             neySesi += 0.04f * hava * genlik + 0.25f * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -213,9 +218,9 @@ class NeyBorusu {
     fun isle(f: Float, nefes: Float, gurultu: Float, sr: Float): Float {
         val gecikme = min(sr / (f * 0.66666f) + 0.8f, 2000f)
         val kutup = 0.7f - 0.1f * 22050f / sr
-        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü);
-        // çok az nefeste ses vermeden hışırdar — neyin "fff" girişi.
-        var basinc = (0.95f + 0.25f * nefes) * min(nefes * 4, 1f)
+        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü).
+        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini yumusakSes ayarlar.
+        var basinc = (0.95f + 0.17f * nefes) * min(nefes * 25, 1f)
         basinc += basinc * 0.3f * gurultu                         // nefes türbülansı
         val boruCikis = oku(boru, gecikme)
         suz = (1 - kutup) * -boruCikis + kutup * suz              // borudaki kayıp (alçak geçiren)

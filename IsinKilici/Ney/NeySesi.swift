@@ -49,9 +49,6 @@ final class NeySesi {
     private var dumGuc: Float = 1, tekGuc: Float = 1
 
     // Ses iş parçacığı yazar, ana iş parçacığı okur.
-    /// Mikrofonun 200 Hz altındaki seviyesi (dBFS). Üfleme orada güçlü rüzgâr uğultusu yapar;
-    /// telefon hoparlörü o kadar pes ses veremediği için neyin kendi sesi (≥293 Hz) buraya pek girmez.
-    private(set) var mikrofonDb: Float = -100
     private(set) var nefesSimdi: Float = 0
     private(set) var titremeSimdi: Float = 0
     private(set) var usulDum = 0, usulTek = 0   // usûl vuruş sayaçları (titreşim/görüntü)
@@ -66,28 +63,10 @@ final class NeySesi {
     private var ornek: Int64 = 0, sonAdim = -1
     private var yanki = Yanki()
     private var tohum: UInt32 = 0x1B873593
-    private var mikAlcak1: Float = 0, mikAlcak2: Float = 0   // yalnız mikrofon iş parçacığı
 
-    /// `dinle`: mikrofonu da aç (üfleme modu; izin önceden alınmış olmalı).
-    func baslat(dinle: Bool) {
-        let oturum = AVAudioSession.sharedInstance()
-        if dinle {
-            try? oturum.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
-        } else {
-            try? oturum.setCategory(.playback, mode: .default)
-        }
-        try? oturum.setActive(true)
-        mikrofonDb = -100
-        if dinle {
-            let giris = motor.inputNode
-            let bicim = giris.outputFormat(forBus: 0)
-            if bicim.sampleRate > 0 {
-                let k = 1 - exp(-2 * Float.pi * 200 / Float(bicim.sampleRate))
-                giris.installTap(onBus: 0, bufferSize: 512, format: bicim) { [weak self] tampon, _ in
-                    self?.mikrofonOlc(tampon, k)
-                }
-            }
-        }
+    /// `kayit`: mikrofon da açılacak (üfleme); oturum türü buna göre.
+    func baslat(kayit: Bool) {
+        SesOturumu.ayarla(kayit: kayit)
         if kaynak == nil {
             let orneklem = motor.outputNode.outputFormat(forBus: 0).sampleRate
             let sr = orneklem > 0 ? orneklem : 48000
@@ -107,23 +86,12 @@ final class NeySesi {
     }
 
     func durdur() {
-        motor.inputNode.removeTap(onBus: 0)
         motor.stop()
         calisiyor = false
-        mikrofonDb = -100
     }
 
-    private func mikrofonOlc(_ tampon: AVAudioPCMBuffer, _ k: Float) {
-        guard let veri = tampon.floatChannelData?[0] else { return }
-        let n = Int(tampon.frameLength)
-        var toplam: Float = 0
-        for i in 0..<n {
-            mikAlcak1 += (veri[i] - mikAlcak1) * k
-            mikAlcak2 += (mikAlcak1 - mikAlcak2) * k
-            toplam += mikAlcak2 * mikAlcak2
-        }
-        mikrofonDb = 10 * log10(max(toplam / Float(max(n, 1)), 1e-10))
-    }
+    /// Nefesten ses yüksekliği: sıfırdan başlar, 30 dB'lik üstel eğri (kulakta düzgün kabarır).
+    static func yumusakSes(_ nefes: Float) -> Float { (pow(10, 1.5 * nefes) - 1) / (pow(10, 1.5) - 1) }
 
     /// Ekrandaki bendire vuruş: merkez = düm, kenar = tek.
     func dum(_ guc: Float) { dumGuc = guc; dumSayaci &+= 1 }
@@ -165,7 +133,7 @@ final class NeySesi {
             // Ney borusu (fiziksel model): az nefeste hışırtılı ve titrek, nefes arttıkça dolgun.
             let gr = gurultu()
             hava += (gr - hava) * hk
-            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * (0.35 + 0.65 * genlik)
+            var neySesi = 1.1 * boru.isle(f: fAn, nefes: genlik, gurultu: gr, sr: sr) * Self.yumusakSes(genlik)
             neySesi += 0.04 * hava * genlik + 0.25 * hava * uflemeZ
 
             // Usûl: sekizlik adımlarda düm/tek.
@@ -220,9 +188,9 @@ struct NeyBorusu {
     mutating func isle(f: Float, nefes: Float, gurultu: Float, sr: Float) -> Float {
         let gecikme = min(sr / (f * 0.66666) + 0.8, 2000)
         let kutup = 0.7 - 0.1 * 22050 / sr
-        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü);
-        // çok az nefeste ses vermeden hışırdar — neyin "fff" girişi.
-        var basinc = (0.95 + 0.25 * nefes) * min(nefes * 4, 1)
+        // Basınç 0,9–1,25 dışında model susar ya da üst registere atlar (bütün perdelerde ölçüldü).
+        // Az nefeste de çalabilsin diye hemen bu aralığa çıkar; ses yüksekliğini yumusakSes ayarlar.
+        var basinc = (0.95 + 0.17 * nefes) * min(nefes * 25, 1)
         basinc += basinc * 0.3 * gurultu                         // nefes türbülansı
         let boruCikis = oku(boru, gecikme)
         suz = (1 - kutup) * -boruCikis + kutup * suz              // borudaki kayıp (alçak geçiren)
